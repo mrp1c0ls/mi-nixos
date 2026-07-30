@@ -4,6 +4,8 @@
   imports = [
     ./hardware-configuration.nix
     ./modules/bluetooth.nix
+    ./profiles/hardware/nvidia-hybrid.nix
+
   ];
 
   ############################################################
@@ -52,46 +54,6 @@
 
   console.keyMap = settings.consoleKeyMap;
 
-  ############################################################
-  ## Video Intel + NVIDIA
-  ############################################################
-
-  hardware.graphics = {
-    enable = true;
-    enable32Bit = true;
-  };
-
-  services.xserver.videoDrivers = [
-    "nvidia"
-  ];
-
-  hardware.nvidia = {
-    modesetting.enable = true;
-
-    open = false;
-
-    package =
-      config.boot.kernelPackages.nvidiaPackages.legacy_580;
-
-    powerManagement = {
-      enable = true;
-      finegrained = false;
-    };
-
-    nvidiaSettings = true;
-
-    prime = {
-      intelBusId = "PCI:0@0:2:0";
-      nvidiaBusId = "PCI:1@0:0:0";
-
-      offload = {
-        enable = true;
-        enableOffloadCmd = true;
-      };
-    };
-  };
-
-  hardware.enableRedistributableFirmware = true;
 
   ############################################################
   ## Audio
@@ -255,10 +217,6 @@
     ffmpeg
     libcamera
 
-    mesa
-    mesa-demos
-    vulkan-tools
-    libglvnd
 
     wmenu
     wl-clipboard

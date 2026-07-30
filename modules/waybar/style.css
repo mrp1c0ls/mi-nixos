@@ -1,0 +1,292 @@
+/* =========================================================
+ * NIXDELL WAYBAR COMPACT
+ * Catppuccin Mocha
+ * ========================================================= */
+
+@import "colors.css";
+
+
+/* =========================================================
+ * GENERAL
+ * ========================================================= */
+
+* {
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 11px;
+  font-weight: 600;
+}
+
+window#waybar {
+  background: transparent;
+  color: @text;
+}
+
+
+/* =========================================================
+ * TOOLTIP
+ * ========================================================= */
+
+tooltip {
+  background: @base95;
+  border: 1px solid @surface1;
+  border-radius: 10px;
+}
+
+tooltip label {
+  color: @text;
+  padding: 5px 8px;
+}
+
+
+/* =========================================================
+ * LOGO
+ * ========================================================= */
+
+#custom-logo {
+  min-width: 24px;
+
+  margin: 0 2px;
+  padding: 0 7px;
+
+  color: @blue;
+
+  background: @base90;
+  border: 1px solid alpha(@blue, 0.35);
+  border-radius: 11px;
+}
+
+#custom-logo:hover {
+  color: @lavender;
+  background: @blue20;
+  border-color: @lavender;
+}
+
+
+/* =========================================================
+ * GRUPOS
+ * ========================================================= */
+
+#performance,
+#connectivity,
+#audio,
+#status {
+  margin: 0 2px;
+  padding: 0 2px;
+
+  background: @base90;
+
+  border: 1px solid @surface1;
+  border-radius: 11px;
+
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+#performance:hover {
+  background: alpha(@surface0, 0.95);
+  border-color: alpha(@blue, 0.55);
+}
+
+#connectivity:hover {
+  background: alpha(@surface0, 0.95);
+  border-color: alpha(@sky, 0.55);
+}
+
+#audio:hover {
+  background: alpha(@surface0, 0.95);
+  border-color: alpha(@teal, 0.55);
+}
+
+#status:hover {
+  background: alpha(@surface0, 0.95);
+  border-color: alpha(@mauve, 0.55);
+}
+
+
+/* =========================================================
+ * MÓDULOS INTERNOS
+ * ========================================================= */
+
+#custom-gpu,
+#cpu,
+#memory,
+#temperature,
+#network,
+#bluetooth,
+#pulseaudio,
+#battery,
+#clock {
+  margin: 0;
+  padding: 0 5px;
+
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+
+
+/* =========================================================
+ * RENDIMIENTO
+ * ========================================================= */
+
+#custom-gpu {
+  color: @green;
+}
+
+#cpu {
+  color: @blue;
+}
+
+#memory {
+  color: @mauve;
+}
+
+#temperature {
+  color: @peach;
+}
+
+#custom-gpu:hover,
+#cpu:hover,
+#memory:hover,
+#temperature:hover {
+  background: alpha(@surface1, 0.60);
+}
+
+#temperature.critical {
+  color: @red;
+  background: @red20;
+}
+
+
+/* =========================================================
+ * CONECTIVIDAD
+ * ========================================================= */
+
+#network {
+  color: @sky;
+}
+
+#network.disconnected {
+  color: @red;
+}
+
+#bluetooth {
+  color: @blue;
+}
+
+#bluetooth.connected {
+  color: @sapphire;
+}
+
+#bluetooth.disabled,
+#bluetooth.off {
+  color: @overlay1;
+}
+
+#network:hover,
+#bluetooth:hover {
+  background: alpha(@surface1, 0.60);
+}
+
+
+/* =========================================================
+ * AUDIO
+ * ========================================================= */
+
+#pulseaudio {
+  color: @teal;
+}
+
+#pulseaudio.bluetooth {
+  color: @sapphire;
+}
+
+#pulseaudio.muted {
+  color: @overlay1;
+}
+
+#pulseaudio:hover {
+  color: @sky;
+  background: alpha(@surface1, 0.60);
+}
+
+
+/* =========================================================
+ * BATERÍA
+ * ========================================================= */
+
+#battery {
+  color: @green;
+}
+
+#battery.charging,
+#battery.plugged {
+  color: @teal;
+}
+
+#battery.full {
+  color: @green;
+}
+
+#battery.warning:not(.charging) {
+  color: @yellow;
+  background: @yellow20;
+}
+
+#battery.critical:not(.charging) {
+  color: @red;
+  background: @red20;
+}
+
+
+/* =========================================================
+ * RELOJ
+ * ========================================================= */
+
+#clock {
+  color: @lavender;
+}
+
+#battery:hover,
+#clock:hover {
+  background: alpha(@surface1, 0.60);
+}
+
+
+/* =========================================================
+ * CENTRO DE CONTROL
+ * ========================================================= */
+
+#custom-control-center {
+  min-width: 22px;
+
+  margin: 0 2px;
+  padding: 0;
+
+  color: @mauve;
+
+  background: @base90;
+
+  border: 1px solid alpha(@mauve, 0.45);
+  border-radius: 50%;
+
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+#custom-control-center:hover {
+  color: @base;
+  background: @mauve;
+  border-color: @lavender;
+}

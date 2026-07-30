@@ -1,0 +1,222 @@
+; Centro gráfico de monitores para MangoWM
+
+(defpoll monitor_status
+  :interval "2s"
+  :initial "Consultando monitores..."
+  `~/.config/eww/scripts/monitors.sh status`
+)
+
+(defwindow monitor-center
+  :monitor 0
+  :geometry
+  (geometry
+    :x "8px"
+    :y "34px"
+    :width "360px"
+    :height "465px"
+    :anchor "top right"
+  )
+  :stacking "fg"
+  :exclusive false
+  :focusable true
+
+  (monitor-panel)
+)
+
+(defwidget monitor-separator []
+  (box
+    :class "monitor-separator"
+    :orientation "h"
+  )
+)
+
+(defwidget monitor-panel []
+  (box
+    :class "monitor-panel"
+    :orientation "v"
+    :spacing 12
+
+    (box
+      :class "monitor-header"
+      :orientation "h"
+      :space-evenly false
+
+      (label
+        :class "monitor-title"
+        :halign "start"
+        :hexpand true
+        :text "󰍹  Monitores"
+      )
+
+      (button
+        :class "close-button"
+        :onclick "eww close monitor-center"
+        "󰅖"
+      )
+    )
+
+    (label
+      :class "monitor-status"
+      :halign "start"
+      :wrap true
+      :text monitor_status
+    )
+
+    (monitor-separator)
+
+    (label
+      :class "section-title"
+      :halign "start"
+      :text "Disposición"
+    )
+
+    (box
+      :class "button-row"
+      :orientation "h"
+      :spacing 8
+      :homogeneous true
+
+      (button
+        :class "monitor-button"
+        :onclick "~/.config/eww/scripts/monitors.sh left"
+
+        (box
+          :orientation "v"
+          :spacing 3
+
+          (label
+            :class "button-icon"
+            :text "󰍹 󰌢"
+          )
+
+          (label
+            :text "HDMI izquierda"
+          )
+        )
+      )
+
+      (button
+        :class "monitor-button"
+        :onclick "~/.config/eww/scripts/monitors.sh right"
+
+        (box
+          :orientation "v"
+          :spacing 3
+
+          (label
+            :class "button-icon"
+            :text "󰌢 󰍹"
+          )
+
+          (label
+            :text "HDMI derecha"
+          )
+        )
+      )
+    )
+
+    (label
+      :class "section-title"
+      :halign "start"
+      :text "Pantallas activas"
+    )
+
+    (box
+      :class "button-row"
+      :orientation "h"
+      :spacing 8
+      :homogeneous true
+
+      (button
+        :class "monitor-button"
+        :onclick "~/.config/eww/scripts/monitors.sh laptop"
+
+        (box
+          :orientation "v"
+          :spacing 3
+
+          (label
+            :class "button-icon"
+            :text "󰌢"
+          )
+
+          (label
+            :text "Solo laptop"
+          )
+        )
+      )
+
+      (button
+        :class "monitor-button"
+        :onclick "~/.config/eww/scripts/monitors.sh hdmi"
+
+        (box
+          :orientation "v"
+          :spacing 3
+
+          (label
+            :class "button-icon"
+            :text "󰍹"
+          )
+
+          (label
+            :text "Solo HDMI"
+          )
+        )
+      )
+    )
+
+    (label
+      :class "section-title"
+      :halign "start"
+      :text "Frecuencia del HDMI"
+    )
+
+    (box
+      :class "button-row"
+      :orientation "h"
+      :spacing 8
+      :homogeneous true
+
+      (button
+        :class "frequency-button"
+        :onclick "~/.config/eww/scripts/monitors.sh 60"
+        "60 Hz"
+      )
+
+      (button
+        :class "frequency-button"
+        :onclick "~/.config/eww/scripts/monitors.sh 75"
+        "75 Hz"
+      )
+    )
+
+    (monitor-separator)
+
+    (button
+      :class "automatic-button"
+      :onclick "~/.config/eww/scripts/monitors.sh auto"
+
+      (box
+        :orientation "h"
+        :spacing 8
+        :halign "center"
+
+        (label
+          :text "󰑓"
+        )
+
+        (label
+          :text "Restaurar configuración automática"
+        )
+      )
+    )
+
+    (label
+      :class "monitor-help"
+      :halign "center"
+      :wrap true
+      :text "Los cambios manuales detienen Kanshi. Usa el botón automático para volver a detectar conexiones y desconexiones."
+    )
+  )
+)

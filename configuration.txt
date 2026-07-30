@@ -1,0 +1,297 @@
+{ config, lib, pkgs, ... }:
+
+{
+  imports = [
+    ./hardware-configuration.nix
+    ./modules/bluetooth.nix
+  ];
+
+  # ============================================================
+  # Bootloader y kernel
+  # ============================================================
+
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+
+  # ============================================================
+  # Red
+  # ============================================================
+
+  networking.hostName = "NIXDELL";
+  networking.networkmanager.enable = true;
+
+  # ============================================================
+  # Idioma, zona horaria y teclado
+  # ============================================================
+
+  time.timeZone = "America/Matamoros";
+
+  i18n.defaultLocale = "es_MX.UTF-8";
+
+  console.keyMap = "la-latin1";
+
+  # ============================================================
+  # Gráficos Intel + NVIDIA
+  # ============================================================
+
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
+
+  # Esta opción selecciona el controlador NVIDIA disponible
+  # para aplicaciones gráficas y XWayland.
+  services.xserver.videoDrivers = [
+    "nvidia"
+  ];
+
+  hardware.nvidia = {
+    # Necesario para utilizar NVIDIA correctamente en Wayland.
+    modesetting.enable = true;
+
+    # GTX 1060 Pascal: utilizar módulo propietario.
+    open = false;
+
+    # Controlador NVIDIA utilizado actualmente por el equipo.
+    package =
+      config.boot.kernelPackages.nvidiaPackages.legacy_580;
+
+    powerManagement = {
+      enable = true;
+
+      # La gestión fina RTD3 no se recomienda para Pascal.
+      finegrained = false;
+    };
+
+    nvidiaSettings = true;
+
+    prime = {
+      # Intel UHD Graphics 630
+      intelBusId = "PCI:0@0:2:0";
+
+      # NVIDIA GeForce GTX 1060 Mobile
+      nvidiaBusId = "PCI:1@0:0:0";
+
+      offload = {
+        enable = true;
+
+        # Crea el comando nvidia-offload.
+        enableOffloadCmd = true;
+      };
+    };
+  };
+
+  hardware.enableRedistributableFirmware = true;
+
+  # ============================================================
+  # Audio y multimedia
+  # ============================================================
+
+  security.rtkit.enable = true;
+
+  services.pipewire = {
+    enable = true;
+
+    alsa.enable = true;
+    alsa.support32Bit = true;
+
+    pulse.enable = true;
+    jack.enable = true;
+  };
+
+  # ============================================================
+  # Portales de escritorio para Wayland
+  # ============================================================
+
+  xdg.portal = {
+    enable = true;
+
+    # Portal de captura para compositores basados en wlroots.
+    wlr.enable = true;
+
+    # Portal GTK para selector de archivos, apertura de URI
+    # y funciones no implementadas por el portal wlr.
+    extraPortals = with pkgs; [
+      xdg-desktop-portal-gtk
+    ];
+
+    config = {
+      # Configuración específica cuando XDG_CURRENT_DESKTOP=mango.
+      mango = {
+        default = [
+          "gtk"
+        ];
+
+        "org.freedesktop.impl.portal.ScreenCast" = [
+          "wlr"
+        ];
+
+        "org.freedesktop.impl.portal.Screenshot" = [
+          "wlr"
+        ];
+
+        "org.freedesktop.impl.portal.FileChooser" = [
+          "gtk"
+        ];
+
+        "org.freedesktop.impl.portal.OpenURI" = [
+          "gtk"
+        ];
+      };
+
+      # Configuración de respaldo.
+      common = {
+        default = [
+          "gtk"
+        ];
+
+        "org.freedesktop.impl.portal.ScreenCast" = [
+          "wlr"
+        ];
+
+        "org.freedesktop.impl.portal.Screenshot" = [
+          "wlr"
+        ];
+      };
+    };
+  };
+
+  # ============================================================
+  # Variables de sesión Wayland y Electron
+  # ============================================================
+
+  environment.sessionVariables = {
+    # Hace que las aplicaciones Electron utilicen Wayland cuando
+    # sea posible.
+    NIXOS_OZONE_WL = "1";
+
+    # Permite que Electron determine automáticamente si debe usar
+    # Wayland o XWayland.
+    ELECTRON_OZONE_PLATFORM_HINT = "auto";
+
+    # Identifica correctamente el escritorio ante los portales.
+    XDG_CURRENT_DESKTOP = "mango";
+    XDG_SESSION_DESKTOP = "mango";
+    XDG_SESSION_TYPE = "wayland";
+  };
+
+  # ============================================================
+  # Sunshine y entrada remota
+  # ============================================================
+
+  services.udev.extraRules = ''
+    KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", TAG+="uaccess", GROUP="input", MODE="0660"
+  '';
+
+  services.sunshine = {
+    enable = true;
+    capSysAdmin = true;
+    openFirewall = true;
+  };
+
+  systemd.user.services.sunshine = {
+    serviceConfig = {
+      Environment = [
+        "XDG_SESSION_TYPE=wayland"
+        "XDG_CURRENT_DESKTOP=mango"
+        "XDG_SESSION_DESKTOP=mango"
+      ];
+    };
+  };
+
+  # ============================================================
+  # Usuario
+  # ============================================================
+
+  users.users.jorge = {
+    isNormalUser = true;
+
+    extraGroups = [
+      "wheel"
+      "video"
+      "audio"
+      "input"
+      "networkmanager"
+    ];
+  };
+
+  # ============================================================
+  # Nix
+  # ============================================================
+
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
+
+  nixpkgs.config.allowUnfree = true;
+
+  # ============================================================
+  # Home Manager
+  # ============================================================
+
+  home-manager.useGlobalPkgs = true;
+  home-manager.useUserPackages = true;
+
+  home-manager.users.jorge =
+    import ./home.nix;
+
+  # ============================================================
+  # Herramientas y paquetes del sistema
+  # ============================================================
+
+  environment.systemPackages = with pkgs; [
+    vim
+    wget
+
+    # Diagnóstico de hardware
+    pciutils
+    usbutils
+    kmod
+    dmidecode
+    lm_sensors
+
+    # Cámara y multimedia
+    v4l-utils
+    ffmpeg
+    libcamera
+
+    # Diagnóstico gráfico
+    mesa
+    mesa-demos
+    vulkan-tools
+    libglvnd
+
+    # Wayland
+    wmenu
+    wl-clipboard
+    grim
+    slurp
+    swaybg
+    waypipe
+    wev
+    flatpak
+    # Integración de sesión con D-Bus/systemd
+    dbus
+
+    virglrenderer
+  ];
+
+  fonts.packages = with pkgs; [
+    nerd-fonts.jetbrains-mono
+  ];
+
+  # ============================================================
+  # Servicios
+  # ============================================================
+
+  services.openssh.enable = true;
+
+  programs.mango.enable = true;
+
+  system.stateVersion = "26.05";
+
+  services.flatpak.enable = true;
+}

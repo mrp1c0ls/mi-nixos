@@ -1,0 +1,9 @@
+/etc/nixos/packages/mango-control-center/target/debug/deps/gtk4_macros-3dd3c6a383c65caa.d: /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/lib.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/attribute_parser.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/composite_template_derive.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/template_callbacks_attribute.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/util.rs
+
+/etc/nixos/packages/mango-control-center/target/debug/deps/libgtk4_macros-3dd3c6a383c65caa.so: /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/lib.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/attribute_parser.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/composite_template_derive.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/template_callbacks_attribute.rs /home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/util.rs
+
+/home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/lib.rs:
+/home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/attribute_parser.rs:
+/home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/composite_template_derive.rs:
+/home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/template_callbacks_attribute.rs:
+/home/jorge/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gtk4-macros-0.11.4/src/util.rs:

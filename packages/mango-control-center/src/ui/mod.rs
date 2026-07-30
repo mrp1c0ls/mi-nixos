@@ -1,0 +1,9 @@
+pub mod appearance_page;
+pub mod audio_page;
+pub mod bluetooth_page;
+pub mod dashboard_page;
+pub mod monitors_page;
+pub mod network_page;
+pub mod power_page;
+pub mod system_page;
+pub mod window;

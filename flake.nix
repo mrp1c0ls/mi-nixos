@@ -1,5 +1,5 @@
 {
-  description = "Mi configuración Flake";
+  description = "Mi NixOS";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -32,18 +32,19 @@
       home-manager,
       mangowm,
       walker,
-      elephant,
       ...
     }@inputs:
     let
       inherit (nixpkgs) lib;
+
+      settings = import ./settings/default.nix;
     in
     {
-      nixosConfigurations.NIXDELL = lib.nixosSystem {
+      nixosConfigurations.${settings.hostname} = lib.nixosSystem {
         system = "x86_64-linux";
 
         specialArgs = {
-          inherit inputs;
+          inherit inputs settings;
         };
 
         modules = [
@@ -59,7 +60,7 @@
             ];
 
             home-manager.extraSpecialArgs = {
-              inherit inputs;
+              inherit inputs settings;
             };
           }
         ];

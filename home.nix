@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, settings, ... }:
 
 {
   imports = [
@@ -11,6 +11,9 @@
     ./modules/monitors.nix
     ./modules/power-menu.nix
   ];
+
+  home.username = settings.username;
+  home.homeDirectory = "/home/${settings.username}";
 
   home.packages = with pkgs; [
     # Herramientas de terminal
@@ -78,46 +81,68 @@
       { })
   ];
 
-  # ==============================================================
-  # Flameshot (captura de pantalla con GUI, backend grim para wlroots)
-  # ==============================================================
+  ############################################################
+  ## Flameshot
+  ############################################################
 
   services.flameshot = {
-       enable = true;
-  package = pkgs.flameshot.override { enableWlrSupport = true; };
-  settings = {
-    General = {
-      savePath = "${config.home.homeDirectory}/Pictures/Screenshots";
-      savePathFixed = true;
-      copyPathAfterSave = true;
-      showStartupLaunchMessage = false;
+    enable = true;
+
+    package =
+      pkgs.flameshot.override {
+        enableWlrSupport = true;
+      };
+
+    settings = {
+      General = {
+        savePath =
+          "${config.home.homeDirectory}/Pictures/Screenshots";
+
+        savePathFixed = true;
+        copyPathAfterSave = true;
+        showStartupLaunchMessage = false;
       };
     };
   };
+
+  ############################################################
+  ## Bash
+  ############################################################
 
   programs.bash = {
     enable = true;
 
     shellAliases = {
       rb =
-        "sudo nixos-rebuild switch --flake /etc/nixos#NIXDELL";
+        "sudo nixos-rebuild switch --flake ${settings.flakePath}#${settings.hostname}";
+
+      test-config =
+        "sudo nixos-rebuild test --flake ${settings.flakePath}#${settings.hostname}";
 
       update =
-        "sudo nix flake update /etc/nixos && sudo nixos-rebuild switch --flake /etc/nixos#NIXDELL";
+        "sudo nix flake update ${settings.flakePath} && sudo nixos-rebuild switch --flake ${settings.flakePath}#${settings.hostname}";
 
       clean =
         "nix store gc";
     };
   };
 
+  ############################################################
+  ## Directorios XDG
+  ############################################################
+
   xdg.userDirs = {
     enable = true;
     createDirectories = true;
   };
 
+  ############################################################
+  ## Variables de sesión
+  ############################################################
+
   home.sessionVariables = {
-    XDG_CURRENT_DESKTOP = "mango";
-    XDG_SESSION_DESKTOP = "mango";
+    XDG_CURRENT_DESKTOP = settings.desktop.compositor;
+    XDG_SESSION_DESKTOP = settings.desktop.compositor;
     XDG_SESSION_TYPE = "wayland";
 
     NIXOS_OZONE_WL = "1";
@@ -128,11 +153,15 @@
     SDL_VIDEODRIVER = "wayland";
 
     XDG_DATA_DIRS =
-      "/home/jorge/.local/share/flatpak/exports/share:"
+      "${config.home.homeDirectory}/.local/share/flatpak/exports/share:"
       + "/var/lib/flatpak/exports/share:"
       + "/run/current-system/sw/share:"
-      + "/etc/profiles/per-user/jorge/share";
+      + "/etc/profiles/per-user/${settings.username}/share";
   };
+
+  ############################################################
+  ## Awww
+  ############################################################
 
   systemd.user.services.awww-daemon = {
     Unit = {
@@ -157,6 +186,10 @@
       WantedBy = [ "graphical-session.target" ];
     };
   };
+
+  ############################################################
+  ## Restauración de fondos
+  ############################################################
 
   systemd.user.services.mango-wallpaper = {
     Unit = {

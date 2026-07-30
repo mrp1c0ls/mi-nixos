@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, settings, ... }:
 
 {
   imports = [
@@ -39,18 +39,18 @@
   ## Red
   ############################################################
 
-  networking.hostName = "NIXDELL";
+  networking.hostName = settings.hostname;
   networking.networkmanager.enable = true;
 
   ############################################################
   ## Localización
   ############################################################
 
-  time.timeZone = "America/Matamoros";
+  time.timeZone = settings.timezone;
 
-  i18n.defaultLocale = "es_MX.UTF-8";
+  i18n.defaultLocale = settings.locale;
 
-  console.keyMap = "la-latin1";
+  console.keyMap = settings.consoleKeyMap;
 
   ############################################################
   ## Video Intel + NVIDIA
@@ -66,7 +66,6 @@
   ];
 
   hardware.nvidia = {
-
     modesetting.enable = true;
 
     open = false;
@@ -82,9 +81,7 @@
     nvidiaSettings = true;
 
     prime = {
-
       intelBusId = "PCI:0@0:2:0";
-
       nvidiaBusId = "PCI:1@0:0:0";
 
       offload = {
@@ -103,14 +100,12 @@
   security.rtkit.enable = true;
 
   services.pipewire = {
-
     enable = true;
 
     alsa.enable = true;
     alsa.support32Bit = true;
 
     pulse.enable = true;
-
     jack.enable = true;
   };
 
@@ -119,7 +114,6 @@
   ############################################################
 
   xdg.portal = {
-
     enable = true;
 
     wlr.enable = true;
@@ -129,9 +123,7 @@
     ];
 
     config = {
-
       mango = {
-
         default = [
           "gtk"
         ];
@@ -154,7 +146,6 @@
       };
 
       common = {
-
         default = [
           "gtk"
         ];
@@ -175,13 +166,11 @@
   ############################################################
 
   environment.sessionVariables = {
-
     NIXOS_OZONE_WL = "1";
-
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
 
-    XDG_CURRENT_DESKTOP = "mango";
-    XDG_SESSION_DESKTOP = "mango";
+    XDG_CURRENT_DESKTOP = settings.desktop.compositor;
+    XDG_SESSION_DESKTOP = settings.desktop.compositor;
     XDG_SESSION_TYPE = "wayland";
   };
 
@@ -203,8 +192,8 @@
     serviceConfig = {
       Environment = [
         "XDG_SESSION_TYPE=wayland"
-        "XDG_CURRENT_DESKTOP=mango"
-        "XDG_SESSION_DESKTOP=mango"
+        "XDG_CURRENT_DESKTOP=${settings.desktop.compositor}"
+        "XDG_SESSION_DESKTOP=${settings.desktop.compositor}"
       ];
     };
   };
@@ -213,9 +202,10 @@
   ## Usuario
   ############################################################
 
-  users.users.jorge = {
-
+  users.users.${settings.username} = {
     isNormalUser = true;
+
+    description = settings.fullName;
 
     extraGroups = [
       "wheel"
@@ -242,10 +232,9 @@
   ############################################################
 
   home-manager.useGlobalPkgs = true;
-
   home-manager.useUserPackages = true;
 
-  home-manager.users.jorge =
+  home-manager.users.${settings.username} =
     import ./home.nix;
 
   ############################################################
@@ -253,7 +242,6 @@
   ############################################################
 
   environment.systemPackages = with pkgs; [
-
     vim
     wget
 
@@ -281,9 +269,7 @@
     wev
 
     flatpak
-
     dbus
-
     virglrenderer
 
     git

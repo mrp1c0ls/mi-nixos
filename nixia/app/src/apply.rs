@@ -67,43 +67,72 @@ pub fn apply_proposal(project_root: &Path, proposal: &Proposal) -> Result<bool, 
         ));
     }
 
+    let hostname = read_hostname(project_root)?;
+
     println!();
     println!("Cambio escrito.");
     println!("Validando la configuración...");
     println!();
 
-    let hostname = read_hostname(project_root)?;
+    if let Err(error) = run_nixos_rebuild(project_root, &hostname, "test") {
+        println!();
+        println!("La validación falló. Restaurando el archivo...");
 
-    let validation = run_nixos_test(project_root, &hostname);
+        restore_backup(&backup_path, &full_path)?;
 
-    match validation {
-        Ok(()) => {
-            println!();
-            println!("La configuración pasó nixos-rebuild test.");
+        println!("El archivo original fue restaurado.");
 
-            println!(
-                "Respaldo disponible en: {}",
-                relative_display(project_root, &backup_path,)
-            );
-
-            Ok(true)
-        }
-
-        Err(validation_error) => {
-            println!();
-            println!("La validación falló. Restaurando el archivo...");
-
-            restore_backup(&backup_path, &full_path)?;
-
-            println!("El archivo original fue restaurado.");
-
-            Err(format!(
-                "El cambio no fue aplicado porque \
-                 nixos-rebuild test falló:\n\
-                 {validation_error}"
-            ))
-        }
+        return Err(format!(
+            "El cambio no fue aplicado porque \
+             nixos-rebuild test falló:\n{error}"
+        ));
     }
+
+    println!();
+    println!("La configuración pasó nixos-rebuild test.");
+    println!("Aplicando la configuración permanentemente...");
+    println!();
+
+    if let Err(error) = run_nixos_rebuild(project_root, &hostname, "switch") {
+        println!();
+        println!(
+            "nixos-rebuild switch falló. \
+             Restaurando el archivo original..."
+        );
+
+        restore_backup(&backup_path, &full_path)?;
+
+        println!(
+            "El archivo fue restaurado. \
+             Reaplicando la configuración anterior..."
+        );
+
+        let rollback_result = run_nixos_rebuild(project_root, &hostname, "switch");
+
+        return match rollback_result {
+            Ok(()) => Err(format!(
+                "El cambio fue revertido porque \
+                 nixos-rebuild switch falló:\n{error}"
+            )),
+
+            Err(rollback_error) => Err(format!(
+                "El switch falló y también falló la \
+                 restauración del sistema.\n\
+                 Error original:\n{error}\n\n\
+                 Error al restaurar:\n{rollback_error}"
+            )),
+        };
+    }
+
+    println!();
+    println!("Cambio validado y aplicado correctamente.");
+
+    println!(
+        "Respaldo disponible en: {}",
+        relative_display(project_root, &backup_path,)
+    );
+
+    Ok(true)
 }
 
 fn create_backup(source: &Path, backup: &Path) -> Result<(), String> {
@@ -158,25 +187,25 @@ fn read_hostname(project_root: &Path) -> Result<String, String> {
     ))
 }
 
-fn run_nixos_test(project_root: &Path, hostname: &str) -> Result<(), String> {
+fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Result<(), String> {
     let flake_reference = format!("{}#{hostname}", project_root.display());
 
     let status = Command::new("sudo")
         .arg("nixos-rebuild")
-        .arg("test")
+        .arg(action)
         .arg("--flake")
         .arg(&flake_reference)
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
-        .map_err(|error| format!("No se pudo iniciar nixos-rebuild: {error}"))?;
+        .map_err(|error| format!("No se pudo iniciar nixos-rebuild {action}: {error}"))?;
 
     if status.success() {
         Ok(())
     } else {
         Err(format!(
-            "nixos-rebuild terminó con el código {}",
+            "nixos-rebuild {action} terminó con el código {}",
             status
                 .code()
                 .map(|code| code.to_string())

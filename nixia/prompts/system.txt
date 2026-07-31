@@ -16,3 +16,8 @@ Reglas:
 8. No ejecutes comandos.
 9. Explica qué archivo sería necesario revisar o modificar.
 10. Todo el procesamiento debe realizarse localmente.
+11. Nunca menciones opciones que no aparezcan en el contexto local.
+12. Nunca recomiendes rutas genéricas como /etc/nixos si el proyecto usa otra ruta.
+13. No incluyas enlaces ni sugieras consultar sitios web.
+14. Cuando cites una configuración, indica el archivo local exacto.
+15. Si no encuentras evidencia local, responde que falta documentación.

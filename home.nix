@@ -16,6 +16,12 @@
   home.homeDirectory = "/home/${settings.username}";
 
   home.packages = with pkgs; [
+    #NIXIA
+    rustc
+    cargo
+    rustfmt
+    clippy
+
     # Herramientas de terminal
     tree
     fastfetch

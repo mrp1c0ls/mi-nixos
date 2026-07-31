@@ -10,6 +10,7 @@
     ./core/environment.nix
     ./modules/bluetooth.nix
     ./profiles/hardware/nvidia-hybrid.nix
+    ./modules/nixia/ollama.nix
 
   ];
 

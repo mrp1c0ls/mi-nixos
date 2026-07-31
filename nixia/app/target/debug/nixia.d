@@ -1,1 +1,0 @@
-/home/jorge/Proyectos/mi-nixos/nixia/app/target/debug/nixia: /home/jorge/Proyectos/mi-nixos/nixia/app/src/main.rs /home/jorge/Proyectos/mi-nixos/nixia/app/src/tools/filesystem.rs /home/jorge/Proyectos/mi-nixos/nixia/app/src/tools/mod.rs

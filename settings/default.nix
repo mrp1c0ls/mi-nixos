@@ -13,11 +13,15 @@ flakePath = "/home/jorge/Proyectos/mi-nixos";
   keyboardLayout = "latam";
 
   # Escritorio predeterminado
-  desktop = {
+ /* desktop = {
     compositor = "mango";
     terminal = "ghostty";
     launcher = "walker";
     fileManager = "yazi";
     browser = "brave";
-  };
+  };*/
+
+   desktop = import ./desktop.nix;
+  appearance = import ./appearance.nix;
+  hardware = import ./hardware.nix;  
 }

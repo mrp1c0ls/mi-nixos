@@ -1,23 +1,21 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, settings, ... }:
 
 {
   wayland.windowManager.mango = {
     enable = true;
 
     settings = {
-
       # ========================================================
       # Atajos
       # ========================================================
 
       bind = [
-
         # ----------------------------
         # Aplicaciones
         # ----------------------------
-        "SUPER,Return,spawn,ghostty"
-        "SUPER,e,spawn,ghostty -e yazi"
-        "SUPER,1,spawn,walker"
+        "SUPER,Return,spawn,${settings.desktop.terminal}"
+        "SUPER,e,spawn,${settings.desktop.terminal} -e ${settings.desktop.fileManager}"
+        "SUPER,1,spawn,${settings.desktop.launcher}"
         "SUPER,p,spawn,power-menu"
         "SUPER,i,spawn,imv $HOME/Pictures/Screenshots"
 
@@ -26,13 +24,13 @@
         # ----------------------------
         "SUPER,w,toggleoverview"
         "SUPER,f,togglemaximizescreen"
-        "ALT,q,killclient,"
+        "ALT,q,killclient"
         "SUPER,Escape,togglefloating"
         "SUPER,r,reload_config"
         "SUPER,m,quit"
 
         # ----------------------------
-        # ALT+TAB
+        # ALT + TAB
         # ----------------------------
         "ALT,Tab,focusstack,next"
         "ALT+SHIFT,Tab,focusstack,prev"
@@ -70,12 +68,12 @@
       ];
 
       # ========================================================
-      # Teclado latinoamericano
+      # Teclado
       # ========================================================
 
       xkb_rules_rules = "evdev";
       xkb_rules_model = "pc105";
-      xkb_rules_layout = "latam";
+      xkb_rules_layout = settings.keyboardLayout;
       xkb_rules_variant = "";
       xkb_rules_options = "";
 
@@ -83,7 +81,10 @@
       # Animaciones
       # ========================================================
 
-      animations = 1;
+      animations =
+        if settings.appearance.animations
+        then 1
+        else 0;
 
       # ========================================================
       # Bordes
@@ -97,7 +98,8 @@
       dropcolor = "0x89b4fa66";
       splitcolor = "0xcba6f7ff";
 
-      border_radius = 3;
+      border_radius =
+        settings.appearance.borderRadius;
 
       # ========================================================
       # Blur
@@ -121,8 +123,11 @@
       # Opacidad
       # ========================================================
 
-      focused_opacity = 1.0;
-      unfocused_opacity = 0.94;
+      focused_opacity =
+        settings.appearance.focusedOpacity;
+
+      unfocused_opacity =
+        settings.appearance.unfocusedOpacity;
     };
 
     # ==========================================================

@@ -1,6 +1,6 @@
 {
   borderRadius = 4;
   focusedOpacity = 1.0;
-  unfocusedOpacity = 0.9;
-  animations = false;
+  unfocusedOpacity = 0.94;
+  animations = true;
 }

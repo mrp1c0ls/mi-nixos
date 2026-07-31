@@ -1,4 +1,5 @@
 mod backend;
+mod context;
 mod tools;
 
 use std::{
@@ -261,6 +262,7 @@ fn print_usage() {
     println!("  nixia list [directorio]");
     println!("  nixia read <archivo>");
     println!("  nixia search <texto>");
+    println!("  nixia context <pregunta>");
     println!("  nixia ask <pregunta>");
     println!("  nixia help");
 }
@@ -271,16 +273,21 @@ fn build_prompt(environment: &NixiaEnvironment, question: &str) -> Result<String
     let system_prompt = fs::read_to_string(&prompt_path)
         .map_err(|error| format!("No se pudo leer {}: {error}", prompt_path.display()))?;
 
+    let project_context = context::build_project_context(&environment.project_root, question)?;
+
     Ok(format!(
         "{system_prompt}\n\n\
-         Información del entorno:\n\
-         - Proyecto: Mi NixOS\n\
-         - Ruta: {}\n\
-         - Modo: offline\n\
-         - Permisos: solo lectura\n\n\
-         Pregunta del usuario:\n\
-         {question}\n",
-        environment.project_root.display()
+         REGLAS PARA ESTA RESPUESTA:\n\
+         - Responde únicamente con base en el contexto local incluido.\n\
+         - No inventes opciones, rutas ni servicios.\n\
+         - No sugieras consultar Internet.\n\
+         - No incluyas enlaces externos.\n\
+         - Si el contexto no contiene la respuesta, dilo claramente.\n\
+         - Distingue entre el archivo que define un valor y el módulo que lo utiliza.\n\n\
+         CONTEXTO LOCAL DE MI NIXOS:\n\
+         {project_context}\n\n\
+         PREGUNTA DEL USUARIO:\n\
+         {question}\n"
     ))
 }
 
@@ -376,6 +383,27 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
 
             println!();
             println!("{total} coincidencia(s).");
+
+            Ok(true)
+        }
+
+        "context" => {
+            let question_parts = arguments
+                .get(1..)
+                .ok_or_else(|| "Debes indicar una pregunta.".to_string())?;
+
+            let question = question_parts.join(" ");
+
+            if question.trim().is_empty() {
+                return Err("Debes indicar una pregunta.".to_string());
+            }
+
+            let project_context =
+                context::build_project_context(&environment.project_root, &question)?;
+
+            println!("Contexto local seleccionado:");
+            println!();
+            println!("{project_context}");
 
             Ok(true)
         }

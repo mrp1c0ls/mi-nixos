@@ -55,6 +55,8 @@ pub fn apply_proposal(project_root: &Path, proposal: &Proposal) -> Result<bool, 
     let new_content = content.replacen(&proposal.old_line, &proposal.new_line, 1);
 
     if new_content == content {
+        remove_backup(&backup_path)?;
+
         return Err("No fue posible aplicar el reemplazo.".to_string());
     }
 
@@ -90,7 +92,9 @@ pub fn apply_proposal(project_root: &Path, proposal: &Proposal) -> Result<bool, 
 
     println!();
     println!("La configuración pasó nixos-rebuild test.");
+
     println!("Aplicando la configuración permanentemente...");
+
     println!();
 
     if let Err(error) = run_nixos_rebuild(project_root, &hostname, "switch") {
@@ -124,13 +128,12 @@ pub fn apply_proposal(project_root: &Path, proposal: &Proposal) -> Result<bool, 
         };
     }
 
+    remove_backup(&backup_path)?;
+
     println!();
     println!("Cambio validado y aplicado correctamente.");
 
-    println!(
-        "Respaldo disponible en: {}",
-        relative_display(project_root, &backup_path,)
-    );
+    println!("El respaldo temporal fue eliminado.");
 
     Ok(true)
 }
@@ -151,6 +154,20 @@ fn restore_backup(backup: &Path, destination: &Path) -> Result<(), String> {
     })?;
 
     Ok(())
+}
+
+fn remove_backup(backup: &Path) -> Result<(), String> {
+    if !backup.exists() {
+        return Ok(());
+    }
+
+    fs::remove_file(backup).map_err(|error| {
+        format!(
+            "El cambio fue aplicado, pero no se pudo eliminar \
+                 el respaldo {}: {error}",
+            backup.display()
+        )
+    })
 }
 
 fn read_hostname(project_root: &Path) -> Result<String, String> {
@@ -199,7 +216,12 @@ fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Resul
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
-        .map_err(|error| format!("No se pudo iniciar nixos-rebuild {action}: {error}"))?;
+        .map_err(|error| {
+            format!(
+                "No se pudo iniciar nixos-rebuild \
+                 {action}: {error}"
+            )
+        })?;
 
     if status.success() {
         Ok(())
@@ -212,11 +234,4 @@ fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Resul
                 .unwrap_or_else(|| { "desconocido".to_string() })
         ))
     }
-}
-
-fn relative_display(project_root: &Path, path: &Path) -> String {
-    path.strip_prefix(project_root)
-        .unwrap_or(path)
-        .display()
-        .to_string()
 }

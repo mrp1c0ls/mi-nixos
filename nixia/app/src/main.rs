@@ -1,3 +1,4 @@
+mod backend;
 mod tools;
 
 use std::{
@@ -12,6 +13,7 @@ use std::{
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_OLLAMA_HOST: &str = "127.0.0.1";
 const DEFAULT_OLLAMA_PORT: u16 = 11434;
+const DEFAULT_MODEL: &str = "qwen2.5-coder:3b";
 
 #[derive(Debug)]
 struct NixiaEnvironment {
@@ -67,6 +69,10 @@ impl NixiaEnvironment {
             ollama_host,
             ollama_port,
         })
+    }
+
+    fn ollama_endpoint(&self) -> String {
+        format!("http://{}:{}", self.ollama_host, self.ollama_port)
     }
 
     fn run_checks(&self) -> Vec<CheckResult> {
@@ -133,10 +139,7 @@ impl NixiaEnvironment {
                 if response.contains("\"models\"") {
                     CheckResult::ok(
                         "Ollama",
-                        format!(
-                            "Disponible en http://{}:{}",
-                            self.ollama_host, self.ollama_port
-                        ),
+                        format!("Disponible en {}", self.ollama_endpoint()),
                     )
                 } else {
                     CheckResult::error(
@@ -206,6 +209,7 @@ fn print_header(environment: &NixiaEnvironment) {
         environment.ollama_host, environment.ollama_port
     );
 
+    println!("Modelo   : {DEFAULT_MODEL}");
     println!("Permisos : Solo lectura");
     println!();
 }
@@ -257,7 +261,27 @@ fn print_usage() {
     println!("  nixia list [directorio]");
     println!("  nixia read <archivo>");
     println!("  nixia search <texto>");
+    println!("  nixia ask <pregunta>");
     println!("  nixia help");
+}
+
+fn build_prompt(environment: &NixiaEnvironment, question: &str) -> Result<String, String> {
+    let prompt_path = environment.project_root.join("nixia/prompts/system.txt");
+
+    let system_prompt = fs::read_to_string(&prompt_path)
+        .map_err(|error| format!("No se pudo leer {}: {error}", prompt_path.display()))?;
+
+    Ok(format!(
+        "{system_prompt}\n\n\
+         Información del entorno:\n\
+         - Proyecto: Mi NixOS\n\
+         - Ruta: {}\n\
+         - Modo: offline\n\
+         - Permisos: solo lectura\n\n\
+         Pregunta del usuario:\n\
+         {question}\n",
+        environment.project_root.display()
+    ))
 }
 
 fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
@@ -352,6 +376,34 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
 
             println!();
             println!("{total} coincidencia(s).");
+
+            Ok(true)
+        }
+
+        "ask" => {
+            let question_parts = arguments
+                .get(1..)
+                .ok_or_else(|| "Debes indicar una pregunta.".to_string())?;
+
+            let question = question_parts.join(" ");
+
+            if question.trim().is_empty() {
+                return Err("Debes indicar una pregunta.".to_string());
+            }
+
+            let prompt = build_prompt(environment, &question)?;
+
+            println!();
+            println!("Consultando el modelo local...");
+            println!();
+
+            let response =
+                backend::ollama::ask(&environment.ollama_endpoint(), DEFAULT_MODEL, &prompt)?;
+
+            println!("Nixia:");
+            println!();
+            println!("{}", response.trim());
+            println!();
 
             Ok(true)
         }

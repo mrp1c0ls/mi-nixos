@@ -57,8 +57,9 @@ impl SearchTools {
         let entries = fs::read_dir(directory)
             .map_err(|error| format!("No se pudo leer {}: {error}", directory.display()))?;
 
-        for entry in entries {
-            let entry = entry.map_err(|error| format!("No se pudo leer una entrada: {error}"))?;
+        for entry_result in entries {
+            let entry =
+                entry_result.map_err(|error| format!("No se pudo leer una entrada: {error}"))?;
 
             let path = entry.path();
 
@@ -68,6 +69,7 @@ impl SearchTools {
 
             if path.is_dir() {
                 self.search_directory(&path, query, matches)?;
+
                 continue;
             }
 
@@ -122,11 +124,42 @@ impl SearchTools {
     }
 
     fn should_ignore(&self, path: &Path) -> bool {
-        path.components().any(|component| {
+        if path.components().any(|component| {
             matches!(
                 component.as_os_str().to_str(),
-                Some(".git") | Some("target")
+                Some(".git") | Some("target") | Some("node_modules")
             )
+        }) {
+            return true;
+        }
+
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
+
+        if file_name == "bak.txt"
+            || file_name.ends_with(".bak")
+            || file_name.ends_with(".old")
+            || file_name.ends_with('~')
+        {
+            return true;
+        }
+
+        path.components().any(|component| {
+            component
+                .as_os_str()
+                .to_str()
+                .map(|name| {
+                    let name = name.to_lowercase();
+
+                    name == "backup"
+                        || name == "backups"
+                        || name.ends_with("-backup")
+                        || name.ends_with("_backup")
+                })
+                .unwrap_or(false)
         })
     }
 

@@ -1,5 +1,6 @@
 mod backend;
 mod context;
+mod propose;
 mod tools;
 
 use std::{
@@ -264,6 +265,7 @@ fn print_usage() {
     println!("  nixia search <texto>");
     println!("  nixia context <pregunta>");
     println!("  nixia ask <pregunta>");
+    println!("  nixia propose <petición>");
     println!("  nixia help");
 }
 
@@ -432,6 +434,34 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
             println!();
             println!("{}", response.trim());
             println!();
+
+            Ok(true)
+        }
+
+        "propose" => {
+            let request_parts = arguments
+                .get(1..)
+                .ok_or_else(|| "Debes indicar el cambio que deseas.".to_string())?;
+
+            let request = request_parts.join(" ");
+
+            if request.trim().is_empty() {
+                return Err("Debes indicar el cambio que deseas.".to_string());
+            }
+
+            let proposal = propose::propose_change(&environment.project_root, &request)?;
+
+            println!("Propuesta de cambio");
+            println!();
+
+            println!("Archivo: {}", proposal.file.display());
+
+            println!();
+            println!("- {}", proposal.old_line);
+            println!("+ {}", proposal.new_line);
+            println!();
+
+            println!("Nixia todavía no ha modificado el archivo.");
 
             Ok(true)
         }

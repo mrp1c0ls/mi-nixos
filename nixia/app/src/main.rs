@@ -1,3 +1,4 @@
+mod apply;
 mod backend;
 mod context;
 mod propose;
@@ -212,7 +213,7 @@ fn print_header(environment: &NixiaEnvironment) {
     );
 
     println!("Modelo   : {DEFAULT_MODEL}");
-    println!("Permisos : Solo lectura");
+    println!("Permisos : Lectura y cambios confirmados");
     println!();
 }
 
@@ -266,6 +267,7 @@ fn print_usage() {
     println!("  nixia context <pregunta>");
     println!("  nixia ask <pregunta>");
     println!("  nixia propose <petición>");
+    println!("  nixia apply <petición>");
     println!("  nixia help");
 }
 
@@ -291,6 +293,18 @@ fn build_prompt(environment: &NixiaEnvironment, question: &str) -> Result<String
          PREGUNTA DEL USUARIO:\n\
          {question}\n"
     ))
+}
+
+fn require_text(arguments: &[String], message: &str) -> Result<String, String> {
+    let parts = arguments.get(1..).ok_or_else(|| message.to_string())?;
+
+    let text = parts.join(" ");
+
+    if text.trim().is_empty() {
+        return Err(message.to_string());
+    }
+
+    Ok(text)
 }
 
 fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
@@ -349,15 +363,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         }
 
         "search" => {
-            let query_parts = arguments
-                .get(1..)
-                .ok_or_else(|| "Debes indicar el texto que quieres buscar.".to_string())?;
-
-            let query = query_parts.join(" ");
-
-            if query.trim().is_empty() {
-                return Err("Debes indicar el texto que quieres buscar.".to_string());
-            }
+            let query = require_text(&arguments, "Debes indicar el texto que quieres buscar.")?;
 
             let search_tools = tools::search::SearchTools::new(&environment.project_root)?;
 
@@ -390,15 +396,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         }
 
         "context" => {
-            let question_parts = arguments
-                .get(1..)
-                .ok_or_else(|| "Debes indicar una pregunta.".to_string())?;
-
-            let question = question_parts.join(" ");
-
-            if question.trim().is_empty() {
-                return Err("Debes indicar una pregunta.".to_string());
-            }
+            let question = require_text(&arguments, "Debes indicar una pregunta.")?;
 
             let project_context =
                 context::build_project_context(&environment.project_root, &question)?;
@@ -411,15 +409,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         }
 
         "ask" => {
-            let question_parts = arguments
-                .get(1..)
-                .ok_or_else(|| "Debes indicar una pregunta.".to_string())?;
-
-            let question = question_parts.join(" ");
-
-            if question.trim().is_empty() {
-                return Err("Debes indicar una pregunta.".to_string());
-            }
+            let question = require_text(&arguments, "Debes indicar una pregunta.")?;
 
             let prompt = build_prompt(environment, &question)?;
 
@@ -439,15 +429,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         }
 
         "propose" => {
-            let request_parts = arguments
-                .get(1..)
-                .ok_or_else(|| "Debes indicar el cambio que deseas.".to_string())?;
-
-            let request = request_parts.join(" ");
-
-            if request.trim().is_empty() {
-                return Err("Debes indicar el cambio que deseas.".to_string());
-            }
+            let request = require_text(&arguments, "Debes indicar el cambio que deseas.")?;
 
             let proposal = propose::propose_change(&environment.project_root, &request)?;
 
@@ -462,6 +444,16 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
             println!();
 
             println!("Nixia todavía no ha modificado el archivo.");
+
+            Ok(true)
+        }
+
+        "apply" => {
+            let request = require_text(&arguments, "Debes indicar el cambio que deseas.")?;
+
+            let proposal = propose::propose_change(&environment.project_root, &request)?;
+
+            apply::apply_proposal(&environment.project_root, &proposal)?;
 
             Ok(true)
         }

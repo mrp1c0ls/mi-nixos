@@ -21,7 +21,8 @@
     cargo
     rustfmt
     clippy
-
+    gcc
+    
     # Herramientas de terminal
     tree
     fastfetch
@@ -117,8 +118,13 @@
 
   programs.bash = {
     enable = true;
-
-    shellAliases = {
+   
+    initExtra = ''
+    export PATH="$HOME/.local/bin:$PATH"
+    export NIXIA_PROJECT_ROOT="$HOME/Proyectos/mi-nixos"
+     '';
+ 
+   shellAliases = {
       rb = "sudo nixos-rebuild switch --flake /home/${settings.username}/Proyectos/mi-nixos#${settings.hostname}";
       
     test-config =

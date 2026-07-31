@@ -1,0 +1,29 @@
+[focusedOpacity]
+file = "settings/appearance.nix"
+key = "focusedOpacity"
+type = "float"
+minimum = 0.0
+maximum = 1.0
+description = "Opacidad de la ventana enfocada. 1.0 significa totalmente opaca."
+
+[unfocusedOpacity]
+file = "settings/appearance.nix"
+key = "unfocusedOpacity"
+type = "float"
+minimum = 0.0
+maximum = 1.0
+description = "Opacidad de las ventanas sin foco. Un valor menor aumenta la transparencia."
+
+[borderRadius]
+file = "settings/appearance.nix"
+key = "borderRadius"
+type = "integer"
+minimum = 0
+maximum = 30
+description = "Radio de las esquinas de las ventanas."
+
+[animations]
+file = "settings/appearance.nix"
+key = "animations"
+type = "boolean"
+description = "Activa o desactiva las animaciones de MangoWM."

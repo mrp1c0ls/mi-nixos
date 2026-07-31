@@ -31,3 +31,22 @@ aliases = [
   "animación",
   "animations"
 ]
+
+
+[borderRadius]
+file = "settings/appearance.nix"
+key = "borderRadius"
+type = "integer"
+description = "Radio de las esquinas de las ventanas."
+
+aliases = [
+  "radio de bordes",
+  "bordes redondeados",
+  "esquinas",
+  "border radius"
+]
+
+minimum = 0
+maximum = 30
+default = 4
+step = 1

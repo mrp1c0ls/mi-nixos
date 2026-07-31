@@ -27,6 +27,8 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
 
         "boolean" => create_boolean_proposal(project_root, request, entry),
 
+        "integer" => create_integer_proposal(project_root, request, entry),
+
         other => Err(format!("El tipo `{other}` todavía no está soportado.")),
     }
 }
@@ -47,11 +49,15 @@ fn create_float_proposal(
 
     let mut new_value = if let Some(value) = requested_value {
         value
-    } else if normalized.contains("menos transpar")
-        || normalized.contains("más opac")
-        || normalized.contains("mas opac")
-        || normalized.contains("aumenta la opacidad")
-    {
+    } else if contains_any(
+        &normalized,
+        &[
+            "menos transpar",
+            "más opac",
+            "mas opac",
+            "aumenta la opacidad",
+        ],
+    ) {
         current_value + step
     } else {
         current_value - step
@@ -118,6 +124,46 @@ fn create_boolean_proposal(
     ensure_change(file, content, original_line, new_line)
 }
 
+fn create_integer_proposal(
+    project_root: &Path,
+    request: &str,
+    entry: &SchemaEntry,
+) -> Result<Proposal, String> {
+    let (file, content, original_line) = read_setting(project_root, entry)?;
+
+    let current_value = extract_integer_value(&original_line)?;
+
+    let requested_value = extract_requested_integer(request);
+
+    let step = entry.step.unwrap_or(1.0).round() as i64;
+    let normalized = request.to_lowercase();
+
+    let mut new_value = if let Some(value) = requested_value {
+        value
+    } else if contains_any(
+        &normalized,
+        &["menos", "reduce", "reducir", "disminuye", "disminuir"],
+    ) {
+        current_value - step
+    } else {
+        current_value + step
+    };
+
+    if let Some(minimum) = entry.minimum {
+        new_value = new_value.max(minimum.round() as i64);
+    }
+
+    if let Some(maximum) = entry.maximum {
+        new_value = new_value.min(maximum.round() as i64);
+    }
+
+    let indentation = extract_indentation(&original_line);
+
+    let new_line = format!("{indentation}{} = {};", entry.key, new_value);
+
+    ensure_change(file, content, original_line, new_line)
+}
+
 fn read_setting(
     project_root: &Path,
     entry: &SchemaEntry,
@@ -164,6 +210,12 @@ fn extract_float_value(line: &str) -> Result<f64, String> {
         .map_err(|error| format!("No se pudo interpretar el valor numérico: {error}"))
 }
 
+fn extract_integer_value(line: &str) -> Result<i64, String> {
+    extract_raw_value(line)?
+        .parse::<i64>()
+        .map_err(|error| format!("No se pudo interpretar el valor entero: {error}"))
+}
+
 fn extract_boolean_value(line: &str) -> Result<bool, String> {
     extract_raw_value(line)?
         .parse::<bool>()
@@ -184,6 +236,13 @@ fn extract_requested_number(request: &str) -> Option<f64> {
         })
         .filter(|part| !part.is_empty())
         .find_map(|part| part.replace(',', ".").parse::<f64>().ok())
+}
+
+fn extract_requested_integer(request: &str) -> Option<i64> {
+    request
+        .split(|character: char| !character.is_ascii_digit() && character != '-')
+        .filter(|part| !part.is_empty())
+        .find_map(|part| part.parse::<i64>().ok())
 }
 
 fn extract_indentation(line: &str) -> String {

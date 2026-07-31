@@ -256,6 +256,7 @@ fn print_usage() {
     println!("  nixia status");
     println!("  nixia list [directorio]");
     println!("  nixia read <archivo>");
+    println!("  nixia search <texto>");
     println!("  nixia help");
 }
 
@@ -310,6 +311,47 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
             if !content.ends_with('\n') {
                 println!();
             }
+
+            Ok(true)
+        }
+
+        "search" => {
+            let query_parts = arguments
+                .get(1..)
+                .ok_or_else(|| "Debes indicar el texto que quieres buscar.".to_string())?;
+
+            let query = query_parts.join(" ");
+
+            if query.trim().is_empty() {
+                return Err("Debes indicar el texto que quieres buscar.".to_string());
+            }
+
+            let search_tools = tools::search::SearchTools::new(&environment.project_root)?;
+
+            let matches = search_tools.search(&query)?;
+
+            let total = matches.len();
+
+            println!("Resultados para: {query}");
+            println!();
+
+            if matches.is_empty() {
+                println!("No se encontraron coincidencias.");
+
+                return Ok(true);
+            }
+
+            for result in matches {
+                println!(
+                    "{}:{}  {}",
+                    result.relative_path.display(),
+                    result.line_number,
+                    result.line
+                );
+            }
+
+            println!();
+            println!("{total} coincidencia(s).");
 
             Ok(true)
         }

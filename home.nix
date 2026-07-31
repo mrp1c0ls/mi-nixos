@@ -113,10 +113,9 @@
     enable = true;
 
     shellAliases = {
-      rb =
-        "sudo nixos-rebuild switch --flake ${settings.flakePath}#${settings.hostname}";
-
-      test-config =
+      rb = "sudo nixos-rebuild switch --flake /home/${settings.username}/Proyectos/mi-nixos#${settings.hostname}";
+      
+    test-config =
         "sudo nixos-rebuild test --flake ${settings.flakePath}#${settings.hostname}";
 
       update =

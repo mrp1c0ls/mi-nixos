@@ -5,8 +5,7 @@
   hostname = "NIXDELL";
 
   # Ubicación de la configuración
-  flakePath = "/etc/nixos";
-
+flakePath = "/home/jorge/Proyectos/mi-nixos";
   # Localización
   timezone = "America/Matamoros";
   locale = "es_MX.UTF-8";

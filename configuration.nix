@@ -3,6 +3,11 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./core/networking.nix
+    ./core/locale.nix
+    ./core/audio.nix
+    ./core/fonts.nix
+    ./core/environment.nix
     ./modules/bluetooth.nix
     ./profiles/hardware/nvidia-hybrid.nix
 
@@ -37,39 +42,6 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  ############################################################
-  ## Red
-  ############################################################
-
-  networking.hostName = settings.hostname;
-  networking.networkmanager.enable = true;
-
-  ############################################################
-  ## Localización
-  ############################################################
-
-  time.timeZone = settings.timezone;
-
-  i18n.defaultLocale = settings.locale;
-
-  console.keyMap = settings.consoleKeyMap;
-
-
-  ############################################################
-  ## Audio
-  ############################################################
-
-  security.rtkit.enable = true;
-
-  services.pipewire = {
-    enable = true;
-
-    alsa.enable = true;
-    alsa.support32Bit = true;
-
-    pulse.enable = true;
-    jack.enable = true;
-  };
 
   ############################################################
   ## Portales Wayland
@@ -123,18 +95,6 @@
     };
   };
 
-  ############################################################
-  ## Variables Wayland
-  ############################################################
-
-  environment.sessionVariables = {
-    NIXOS_OZONE_WL = "1";
-    ELECTRON_OZONE_PLATFORM_HINT = "auto";
-
-    XDG_CURRENT_DESKTOP = settings.desktop.compositor;
-    XDG_SESSION_DESKTOP = settings.desktop.compositor;
-    XDG_SESSION_TYPE = "wayland";
-  };
 
   ############################################################
   ## Sunshine
@@ -235,13 +195,6 @@
     git-lfs
   ];
 
-  ############################################################
-  ## Fuentes
-  ############################################################
-
-  fonts.packages = with pkgs; [
-    nerd-fonts.jetbrains-mono
-  ];
 
   ############################################################
   ## Servicios

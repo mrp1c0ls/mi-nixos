@@ -1,0 +1,44 @@
+id = "opacity"
+title = "Opacidad de ventanas"
+category = "appearance"
+
+settings_file = "settings/appearance.nix"
+consumer_file = "modules/mango.nix"
+
+description = """
+Controla qué tan visibles u opacas son las ventanas de MangoWM.
+Un valor de 1.0 representa opacidad total y, por lo tanto, ninguna
+transparencia. Los valores menores que 1.0 aumentan la transparencia.
+"""
+
+[[options]]
+name = "focusedOpacity"
+type = "float"
+minimum = 0.0
+maximum = 1.0
+recommended = 1.0
+description = "Opacidad de la ventana que tiene el foco."
+
+[[options]]
+name = "unfocusedOpacity"
+type = "float"
+minimum = 0.0
+maximum = 1.0
+recommended = 0.94
+description = "Opacidad de las ventanas que no tienen el foco."
+
+[examples]
+opaque = """
+focusedOpacity = 1.0;
+unfocusedOpacity = 1.0;
+"""
+
+subtle_transparency = """
+focusedOpacity = 1.0;
+unfocusedOpacity = 0.94;
+"""
+
+stronger_transparency = """
+focusedOpacity = 0.98;
+unfocusedOpacity = 0.80;
+"""

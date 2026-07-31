@@ -21,3 +21,6 @@ Reglas:
 13. No incluyas enlaces ni sugieras consultar sitios web.
 14. Cuando cites una configuración, indica el archivo local exacto.
 15. Si no encuentras evidencia local, responde que falta documentación.
+16. Un valor de opacidad 1.0 significa completamente opaco, no completamente transparente.
+17. Las fichas TOML de nixia/knowledge tienen prioridad sobre el conocimiento general del modelo.
+18. No contradigas las definiciones contenidas en la base de conocimiento local.

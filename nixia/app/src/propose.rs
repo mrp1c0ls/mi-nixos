@@ -14,10 +14,9 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
     let normalized = request.to_lowercase();
 
     if !normalized.contains("transparen") || !normalized.contains("desenfoc") {
-        return Err(
-            "Por ahora Nixia solo puede proponer cambios de transparencia en ventanas desenfocadas."
-                .to_string(),
-        );
+        return Err("Por ahora Nixia solo puede cambiar la transparencia \
+             de las ventanas desenfocadas."
+            .to_string());
     }
 
     let file = PathBuf::from("settings/appearance.nix");
@@ -30,18 +29,27 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
     let original_line = content
         .lines()
         .find(|line| line.contains("unfocusedOpacity"))
-        .ok_or_else(|| "No se encontró unfocusedOpacity en settings/appearance.nix.".to_string())?;
+        .ok_or_else(|| {
+            "No se encontró unfocusedOpacity en \
+             settings/appearance.nix."
+                .to_string()
+        })?;
 
-    let old_line = original_line.trim().to_string();
+    /*
+     * Conservamos la línea completa, incluida su
+     * indentación. Esto evita acumular espacios
+     * cada vez que Nixia aplica un cambio.
+     */
+    let old_line = original_line.to_string();
 
-    let current_value = extract_float_value(&old_line)?;
+    let current_value = extract_float_value(original_line)?;
 
     let new_value = (current_value - 0.09).max(0.0);
 
     let indentation = original_line
-        .find(|character: char| !character.is_whitespace())
-        .map(|index| &original_line[..index])
-        .unwrap_or("  ");
+        .chars()
+        .take_while(|character| character.is_whitespace())
+        .collect::<String>();
 
     let new_line = format!("{indentation}unfocusedOpacity = {new_value:.2};");
 
@@ -53,11 +61,20 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
 }
 
 fn extract_float_value(line: &str) -> Result<f64, String> {
-    line.split('=')
-        .nth(1)
-        .ok_or_else(|| "Formato inválido.".to_string())?
+    line.split_once('=')
+        .map(|(_, value)| value)
+        .ok_or_else(|| {
+            "La línea de unfocusedOpacity tiene \
+             un formato inválido."
+                .to_string()
+        })?
         .trim()
         .trim_end_matches(';')
         .parse::<f64>()
-        .map_err(|error| format!("No se pudo interpretar el valor actual: {error}"))
+        .map_err(|error| {
+            format!(
+                "No se pudo interpretar el valor actual: \
+                 {error}"
+            )
+        })
 }

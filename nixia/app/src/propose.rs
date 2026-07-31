@@ -29,6 +29,8 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
 
         "integer" => create_integer_proposal(project_root, request, entry),
 
+        "string" => create_string_proposal(project_root, request, entry),
+
         other => Err(format!("El tipo `{other}` todavía no está soportado.")),
     }
 }
@@ -164,6 +166,28 @@ fn create_integer_proposal(
     ensure_change(file, content, original_line, new_line)
 }
 
+fn create_string_proposal(
+    project_root: &Path,
+    request: &str,
+    entry: &SchemaEntry,
+) -> Result<Proposal, String> {
+    let (file, content, original_line) = read_setting(project_root, entry)?;
+
+    let new_value = extract_requested_string(request).ok_or_else(|| {
+        format!(
+            "Debes indicar el nuevo valor para `{}`. \
+                 Ejemplo: cambia el teclado a us.",
+            entry.key
+        )
+    })?;
+
+    let indentation = extract_indentation(&original_line);
+
+    let new_line = format!("{indentation}{} = \"{}\";", entry.key, new_value);
+
+    ensure_change(file, content, original_line, new_line)
+}
+
 fn read_setting(
     project_root: &Path,
     entry: &SchemaEntry,
@@ -226,7 +250,7 @@ fn extract_raw_value(line: &str) -> Result<&str, String> {
     line.split_once('=')
         .map(|(_, value)| value)
         .ok_or_else(|| "La línea tiene un formato inválido.".to_string())
-        .map(|value| value.trim().trim_end_matches(';'))
+        .map(|value| value.trim().trim_end_matches(';').trim_matches('"'))
 }
 
 fn extract_requested_number(request: &str) -> Option<f64> {
@@ -243,6 +267,26 @@ fn extract_requested_integer(request: &str) -> Option<i64> {
         .split(|character: char| !character.is_ascii_digit() && character != '-')
         .filter(|part| !part.is_empty())
         .find_map(|part| part.parse::<i64>().ok())
+}
+
+fn extract_requested_string(request: &str) -> Option<String> {
+    let normalized = request.to_lowercase();
+
+    for marker in [" a ", " en ", " como ", " valor "] {
+        if let Some((_, value)) = normalized.rsplit_once(marker) {
+            let value = value
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .trim_end_matches('.');
+
+            if !value.is_empty() && !value.contains(' ') {
+                return Some(value.to_string());
+            }
+        }
+    }
+
+    None
 }
 
 fn extract_indentation(line: &str) -> String {

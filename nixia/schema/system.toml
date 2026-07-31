@@ -1,0 +1,13 @@
+[keyboardLayout]
+file = "settings/default.nix"
+key = "keyboardLayout"
+type = "string"
+description = "Distribución del teclado usada por MangoWM."
+
+aliases = [
+  "distribución del teclado",
+  "distribucion del teclado",
+  "idioma del teclado",
+  "teclado",
+  "keyboard layout"
+]

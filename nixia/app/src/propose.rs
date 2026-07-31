@@ -3,6 +3,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "schema/mod.rs"]
+mod schema;
+
+use schema::engine::{SchemaEngine, SchemaEntry};
+
 #[derive(Debug)]
 pub struct Proposal {
     pub file: PathBuf,
@@ -11,16 +16,28 @@ pub struct Proposal {
 }
 
 pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, String> {
-    let normalized = request.to_lowercase();
+    let engine = SchemaEngine::load(project_root)?;
 
-    if !normalized.contains("transparen") || !normalized.contains("desenfoc") {
-        return Err("Por ahora Nixia solo puede cambiar la transparencia \
-             de las ventanas desenfocadas."
-            .to_string());
+    let entry = engine
+        .find(request)
+        .ok_or_else(|| "Nixia no encontró un parámetro compatible en nixia/schema.".to_string())?;
+
+    if entry.value_type != "float" {
+        return Err(format!(
+            "El tipo `{}` todavía no está soportado.",
+            entry.value_type
+        ));
     }
 
-    let file = PathBuf::from("settings/appearance.nix");
+    create_float_proposal(project_root, request, entry)
+}
 
+fn create_float_proposal(
+    project_root: &Path,
+    request: &str,
+    entry: &SchemaEntry,
+) -> Result<Proposal, String> {
+    let file = PathBuf::from(&entry.file);
     let full_path = project_root.join(&file);
 
     let content = fs::read_to_string(&full_path)
@@ -28,53 +45,61 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
 
     let original_line = content
         .lines()
-        .find(|line| line.contains("unfocusedOpacity"))
-        .ok_or_else(|| {
-            "No se encontró unfocusedOpacity en \
-             settings/appearance.nix."
-                .to_string()
-        })?;
-
-    /*
-     * Conservamos la línea completa, incluida su
-     * indentación. Esto evita acumular espacios
-     * cada vez que Nixia aplica un cambio.
-     */
-    let old_line = original_line.to_string();
+        .find(|line| line.trim_start().starts_with(&format!("{} =", entry.key)))
+        .ok_or_else(|| format!("No se encontró `{}` en {}.", entry.key, file.display()))?;
 
     let current_value = extract_float_value(original_line)?;
+    let requested_value = extract_requested_number(request);
 
-    let new_value = (current_value - 0.09).max(0.0);
+    let step = entry.step.unwrap_or(0.05);
+    let normalized = request.to_lowercase();
 
-    let indentation = original_line
+    let mut new_value = if let Some(value) = requested_value {
+        value
+    } else if normalized.contains("menos transpar")
+        || normalized.contains("más opac")
+        || normalized.contains("mas opac")
+    {
+        current_value + step
+    } else {
+        current_value - step
+    };
+
+    if let Some(minimum) = entry.minimum {
+        new_value = new_value.max(minimum);
+    }
+
+    if let Some(maximum) = entry.maximum {
+        new_value = new_value.min(maximum);
+    }
+
+    let indentation: String = original_line
         .chars()
         .take_while(|character| character.is_whitespace())
-        .collect::<String>();
-
-    let new_line = format!("{indentation}unfocusedOpacity = {new_value:.2};");
+        .collect();
 
     Ok(Proposal {
         file,
-        old_line,
-        new_line,
+        old_line: original_line.to_string(),
+        new_line: format!("{indentation}{} = {:.2};", entry.key, new_value),
     })
 }
 
 fn extract_float_value(line: &str) -> Result<f64, String> {
     line.split_once('=')
         .map(|(_, value)| value)
-        .ok_or_else(|| {
-            "La línea de unfocusedOpacity tiene \
-             un formato inválido."
-                .to_string()
-        })?
+        .ok_or_else(|| "La línea tiene un formato inválido.".to_string())?
         .trim()
         .trim_end_matches(';')
         .parse::<f64>()
-        .map_err(|error| {
-            format!(
-                "No se pudo interpretar el valor actual: \
-                 {error}"
-            )
+        .map_err(|error| format!("No se pudo interpretar el valor actual: {error}"))
+}
+
+fn extract_requested_number(request: &str) -> Option<f64> {
+    request
+        .split(|character: char| {
+            !character.is_ascii_digit() && character != '.' && character != ','
         })
+        .filter(|part| !part.is_empty())
+        .find_map(|part| part.replace(',', ".").parse::<f64>().ok())
 }

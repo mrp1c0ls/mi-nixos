@@ -22,14 +22,13 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
         .find(request)
         .ok_or_else(|| "Nixia no encontró un parámetro compatible en nixia/schema.".to_string())?;
 
-    if entry.value_type != "float" {
-        return Err(format!(
-            "El tipo `{}` todavía no está soportado.",
-            entry.value_type
-        ));
-    }
+    match entry.value_type.as_str() {
+        "float" => create_float_proposal(project_root, request, entry),
 
-    create_float_proposal(project_root, request, entry)
+        "boolean" => create_boolean_proposal(project_root, request, entry),
+
+        other => Err(format!("El tipo `{other}` todavía no está soportado.")),
+    }
 }
 
 fn create_float_proposal(
@@ -37,18 +36,10 @@ fn create_float_proposal(
     request: &str,
     entry: &SchemaEntry,
 ) -> Result<Proposal, String> {
-    let file = PathBuf::from(&entry.file);
-    let full_path = project_root.join(&file);
+    let (file, content, original_line) = read_setting(project_root, entry)?;
 
-    let content = fs::read_to_string(&full_path)
-        .map_err(|error| format!("No se pudo leer {}: {error}", full_path.display()))?;
+    let current_value = extract_float_value(&original_line)?;
 
-    let original_line = content
-        .lines()
-        .find(|line| line.trim_start().starts_with(&format!("{} =", entry.key)))
-        .ok_or_else(|| format!("No se encontró `{}` en {}.", entry.key, file.display()))?;
-
-    let current_value = extract_float_value(original_line)?;
     let requested_value = extract_requested_number(request);
 
     let step = entry.step.unwrap_or(0.05);
@@ -59,6 +50,7 @@ fn create_float_proposal(
     } else if normalized.contains("menos transpar")
         || normalized.contains("más opac")
         || normalized.contains("mas opac")
+        || normalized.contains("aumenta la opacidad")
     {
         current_value + step
     } else {
@@ -73,26 +65,116 @@ fn create_float_proposal(
         new_value = new_value.min(maximum);
     }
 
-    let indentation: String = original_line
-        .chars()
-        .take_while(|character| character.is_whitespace())
-        .collect();
+    let indentation = extract_indentation(&original_line);
+
+    let new_line = format!("{indentation}{} = {:.2};", entry.key, new_value);
+
+    ensure_change(file, content, original_line, new_line)
+}
+
+fn create_boolean_proposal(
+    project_root: &Path,
+    request: &str,
+    entry: &SchemaEntry,
+) -> Result<Proposal, String> {
+    let (file, content, original_line) = read_setting(project_root, entry)?;
+
+    let current_value = extract_boolean_value(&original_line)?;
+
+    let normalized = request.to_lowercase();
+
+    let new_value = if contains_any(
+        &normalized,
+        &[
+            "desactiva",
+            "desactivar",
+            "deshabilita",
+            "deshabilitar",
+            "apaga",
+            "false",
+        ],
+    ) {
+        false
+    } else if contains_any(
+        &normalized,
+        &[
+            "activa",
+            "activar",
+            "habilita",
+            "habilitar",
+            "enciende",
+            "true",
+        ],
+    ) {
+        true
+    } else {
+        !current_value
+    };
+
+    let indentation = extract_indentation(&original_line);
+
+    let new_line = format!("{indentation}{} = {};", entry.key, new_value);
+
+    ensure_change(file, content, original_line, new_line)
+}
+
+fn read_setting(
+    project_root: &Path,
+    entry: &SchemaEntry,
+) -> Result<(PathBuf, String, String), String> {
+    let file = PathBuf::from(&entry.file);
+    let full_path = project_root.join(&file);
+
+    let content = fs::read_to_string(&full_path)
+        .map_err(|error| format!("No se pudo leer {}: {error}", full_path.display()))?;
+
+    let original_line = content
+        .lines()
+        .find(|line| line.trim_start().starts_with(&format!("{} =", entry.key)))
+        .ok_or_else(|| format!("No se encontró `{}` en {}.", entry.key, file.display()))?
+        .to_string();
+
+    Ok((file, content, original_line))
+}
+
+fn ensure_change(
+    file: PathBuf,
+    content: String,
+    old_line: String,
+    new_line: String,
+) -> Result<Proposal, String> {
+    if old_line == new_line {
+        return Err("El parámetro ya tiene el valor solicitado.".to_string());
+    }
+
+    if !content.contains(&old_line) {
+        return Err("La línea original ya no existe en el archivo.".to_string());
+    }
 
     Ok(Proposal {
         file,
-        old_line: original_line.to_string(),
-        new_line: format!("{indentation}{} = {:.2};", entry.key, new_value),
+        old_line,
+        new_line,
     })
 }
 
 fn extract_float_value(line: &str) -> Result<f64, String> {
+    extract_raw_value(line)?
+        .parse::<f64>()
+        .map_err(|error| format!("No se pudo interpretar el valor numérico: {error}"))
+}
+
+fn extract_boolean_value(line: &str) -> Result<bool, String> {
+    extract_raw_value(line)?
+        .parse::<bool>()
+        .map_err(|error| format!("No se pudo interpretar el valor booleano: {error}"))
+}
+
+fn extract_raw_value(line: &str) -> Result<&str, String> {
     line.split_once('=')
         .map(|(_, value)| value)
-        .ok_or_else(|| "La línea tiene un formato inválido.".to_string())?
-        .trim()
-        .trim_end_matches(';')
-        .parse::<f64>()
-        .map_err(|error| format!("No se pudo interpretar el valor actual: {error}"))
+        .ok_or_else(|| "La línea tiene un formato inválido.".to_string())
+        .map(|value| value.trim().trim_end_matches(';'))
 }
 
 fn extract_requested_number(request: &str) -> Option<f64> {
@@ -102,4 +184,14 @@ fn extract_requested_number(request: &str) -> Option<f64> {
         })
         .filter(|part| !part.is_empty())
         .find_map(|part| part.replace(',', ".").parse::<f64>().ok())
+}
+
+fn extract_indentation(line: &str) -> String {
+    line.chars()
+        .take_while(|character| character.is_whitespace())
+        .collect()
+}
+
+fn contains_any(text: &str, terms: &[&str]) -> bool {
+    terms.iter().any(|term| text.contains(term))
 }

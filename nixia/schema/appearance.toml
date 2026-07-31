@@ -1,27 +1,33 @@
 # Esquema de configuración de apariencia
 
 [unfocusedOpacity]
-
 file = "settings/appearance.nix"
-
 key = "unfocusedOpacity"
-
 type = "float"
-
 description = "Opacidad de las ventanas desenfocadas."
 
 aliases = [
-    "transparencia",
-    "opacidad",
-    "ventanas desenfocadas",
-    "ventana inactiva",
-    "opacity"
+  "transparencia",
+  "opacidad",
+  "ventanas desenfocadas",
+  "ventana inactiva",
+  "opacity"
 ]
 
 minimum = 0.0
-
 maximum = 1.0
-
 default = 0.94
-
 step = 0.09
+
+
+[animations]
+file = "settings/appearance.nix"
+key = "animations"
+type = "boolean"
+description = "Activa o desactiva las animaciones de MangoWM."
+
+aliases = [
+  "animaciones",
+  "animación",
+  "animations"
+]

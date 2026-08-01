@@ -1,0 +1,10 @@
+[package]
+name = "nixia-gui"
+version = "0.1.0"
+edition = "2021"
+description = "Interfaz gráfica mínima para Nixia"
+license = "MIT"
+
+[dependencies]
+gtk4 = "0.9"
+glib = "0.20"

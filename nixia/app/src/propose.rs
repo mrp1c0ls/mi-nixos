@@ -3,10 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[path = "schema/mod.rs"]
-mod schema;
-
-use schema::engine::{SchemaEngine, SchemaEntry};
+use crate::schema::engine::{SchemaEngine, SchemaEntry};
 
 #[derive(Debug)]
 pub struct Proposal {

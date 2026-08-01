@@ -1,7 +1,9 @@
 mod apply;
 mod backend;
 mod context;
+mod intent;
 mod propose;
+mod schema;
 mod tools;
 
 use std::{
@@ -410,6 +412,18 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
 
         "ask" => {
             let question = require_text(&arguments, "Debes indicar una pregunta.")?;
+
+            if let Some(response) =
+                intent::answer_known_setting(&environment.project_root, &question)?
+            {
+                println!();
+                println!("Nixia:");
+                println!();
+                println!("{response}");
+                println!();
+
+                return Ok(true);
+            }
 
             let prompt = build_prompt(environment, &question)?;
 

@@ -17,9 +17,9 @@ use std::{
 const APP_ID: &str = "mx.minixos.nixia";
 
 #[derive(Debug)]
-enum RequestKind {
-    Question,
-    Change,
+struct ChatResponse {
+    text: String,
+    can_apply: bool,
 }
 
 fn main() {
@@ -205,13 +205,12 @@ fn process_message(
     }
 
     *pending_request.borrow_mut() = None;
+
     apply_button.set_visible(false);
     cancel_button.set_visible(false);
 
-    let request_kind = classify_request(&message);
-    let is_change = matches!(request_kind, RequestKind::Change);
-
     append_text(buffer, &format!("\nTú:\n{message}\n"));
+
     append_text(buffer, "\nNixia:\nAnalizando la configuración...\n");
 
     input.set_text("");
@@ -219,13 +218,10 @@ fn process_message(
     send_button.set_sensitive(false);
 
     let worker_message = message.clone();
-    let (sender, receiver) = mpsc::channel::<String>();
+    let (sender, receiver) = mpsc::channel::<ChatResponse>();
 
     thread::spawn(move || {
-        let response = match request_kind {
-            RequestKind::Question => run_nixia_command("ask", &worker_message),
-            RequestKind::Change => run_nixia_command("propose", &worker_message),
-        };
+        let response = run_nixia_chat(&worker_message);
 
         let _ = sender.send(response);
     });
@@ -240,9 +236,9 @@ fn process_message(
     glib::timeout_add_local(Duration::from_millis(100), move || {
         match receiver.try_recv() {
             Ok(response) => {
-                append_text(&buffer, &format!("\nNixia:\n{response}\n"));
+                append_text(&buffer, &format!("\nNixia:\n{}\n", response.text));
 
-                if is_change && !response.starts_with("Error:") {
+                if response.can_apply {
                     *pending_request.borrow_mut() = Some(message.clone());
 
                     apply_button.set_visible(true);
@@ -285,6 +281,7 @@ fn run_apply_async(
 
     thread::spawn(move || {
         let response = run_nixia_apply(&request);
+
         let _ = sender.send(response);
     });
 
@@ -324,51 +321,30 @@ fn run_apply_async(
     });
 }
 
-fn classify_request(message: &str) -> RequestKind {
-    let normalized = message.trim().to_lowercase();
-
-    let question_starters = [
-        "qué ",
-        "que ",
-        "cómo ",
-        "como ",
-        "dónde ",
-        "donde ",
-        "cuál ",
-        "cual ",
-        "por qué ",
-        "porque ",
-        "para qué ",
-    ];
-
-    if normalized.ends_with('?')
-        || question_starters
-            .iter()
-            .any(|starter| normalized.starts_with(starter))
-    {
-        RequestKind::Question
-    } else {
-        RequestKind::Change
-    }
-}
-
-fn run_nixia_command(command: &str, message: &str) -> String {
-    let output = Command::new("nixia").arg(command).arg(message).output();
+fn run_nixia_chat(message: &str) -> ChatResponse {
+    let output = Command::new("nixia").arg("chat").arg(message).output();
 
     match output {
         Ok(output) if output.status.success() => {
             let stdout = String::from_utf8_lossy(&output.stdout);
 
-            match command {
-                "ask" => clean_ask_output(&stdout),
-                "propose" => clean_proposal_output(&stdout),
-                _ => stdout.trim().to_string(),
+            let can_apply = stdout.contains("Propuesta de cambio");
+
+            ChatResponse {
+                text: clean_chat_output(&stdout),
+                can_apply,
             }
         }
 
-        Ok(output) => clean_error_output(&output),
+        Ok(output) => ChatResponse {
+            text: clean_error_output(&output),
+            can_apply: false,
+        },
 
-        Err(error) => format!("No pude ejecutar Nixia: {error}"),
+        Err(error) => ChatResponse {
+            text: format!("No pude ejecutar Nixia: {error}"),
+            can_apply: false,
+        },
     }
 }
 
@@ -382,7 +358,10 @@ fn run_nixia_apply(message: &str) -> String {
         .spawn()
     {
         Ok(child) => child,
-        Err(error) => return format!("No pude ejecutar Nixia: {error}"),
+
+        Err(error) => {
+            return format!("No pude ejecutar Nixia: {error}");
+        }
     };
 
     if let Some(mut stdin) = child.stdin.take() {
@@ -398,32 +377,19 @@ fn run_nixia_apply(message: &str) -> String {
 
         Ok(output) => clean_error_output(&output),
 
-        Err(error) => format!("No pude completar el cambio: {error}"),
+        Err(error) => {
+            format!("No pude completar el cambio: {error}")
+        }
     }
 }
 
-fn clean_error_output(output: &std::process::Output) -> String {
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let stdout = String::from_utf8_lossy(&output.stdout);
-
-    let text = if !stderr.trim().is_empty() {
-        stderr.trim()
-    } else {
-        stdout.trim()
-    };
-
-    if text.is_empty() {
-        "No pude procesar la solicitud.".to_string()
-    } else {
-        text.to_string()
+fn clean_chat_output(output: &str) -> String {
+    if output.contains("Propuesta de cambio") {
+        return clean_proposal_output(output);
     }
-}
 
-fn clean_ask_output(output: &str) -> String {
-    let marker = "Nixia:\n";
-
-    if let Some(position) = output.rfind(marker) {
-        return output[position + marker.len()..].trim().to_string();
+    if let Some(position) = output.rfind("Nixia:\n") {
+        return output[position + "Nixia:\n".len()..].trim().to_string();
     }
 
     output.trim().to_string()
@@ -448,13 +414,27 @@ fn clean_proposal_output(output: &str) -> String {
         }
     }
 
-    if result.trim().is_empty() {
-        output.trim().to_string()
+    format!(
+        "Encontré este cambio:\n\n{}\nTodavía no se ha aplicado.",
+        result.trim()
+    )
+}
+
+fn clean_error_output(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    let text = if !stderr.trim().is_empty() {
+        stderr.trim()
     } else {
-        format!(
-            "Encontré este cambio:\n\n{}\nTodavía no se ha aplicado.",
-            result.trim()
-        )
+        stdout.trim()
+    };
+
+    if text.is_empty() {
+        "No pude procesar la solicitud.".to_string()
+    } else {
+        text.to_string()
     }
 }
 

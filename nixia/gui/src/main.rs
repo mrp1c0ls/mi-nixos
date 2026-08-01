@@ -4,6 +4,7 @@ use gtk4::{
     Application, ApplicationWindow, Box as GtkBox, Button, Entry, Label, Orientation,
     ScrolledWindow, TextBuffer, TextView,
 };
+use serde::Deserialize;
 use std::{
     cell::RefCell,
     io::Write,
@@ -15,6 +16,18 @@ use std::{
 };
 
 const APP_ID: &str = "mx.minixos.nixia";
+
+#[derive(Debug, Deserialize)]
+struct ApiResponse {
+    #[serde(rename = "kind")]
+    _kind: String,
+
+    title: String,
+    description: String,
+    changes: Vec<String>,
+    can_apply: bool,
+    status: String,
+}
 
 #[derive(Debug)]
 struct ChatResponse {
@@ -210,7 +223,6 @@ fn process_message(
     cancel_button.set_visible(false);
 
     append_text(buffer, &format!("\nTú:\n{message}\n"));
-
     append_text(buffer, "\nNixia:\nAnalizando la configuración...\n");
 
     input.set_text("");
@@ -222,7 +234,6 @@ fn process_message(
 
     thread::spawn(move || {
         let response = run_nixia_chat(&worker_message);
-
         let _ = sender.send(response);
     });
 
@@ -281,7 +292,6 @@ fn run_apply_async(
 
     thread::spawn(move || {
         let response = run_nixia_apply(&request);
-
         let _ = sender.send(response);
     });
 
@@ -322,18 +332,46 @@ fn run_apply_async(
 }
 
 fn run_nixia_chat(message: &str) -> ChatResponse {
-    let output = Command::new("nixia").arg("chat").arg(message).output();
+    let output = Command::new("nixia").arg("api").arg(message).output();
 
     match output {
         Ok(output) if output.status.success() => {
             let stdout = String::from_utf8_lossy(&output.stdout);
 
-            let can_apply =
-                stdout.contains("Propuesta de cambio") || stdout.contains("Propuesta de acción");
+            match serde_json::from_str::<ApiResponse>(&stdout) {
+                Ok(response) => {
+                    let mut text = format!("{}\n\n{}", response.title, response.description);
 
-            ChatResponse {
-                text: clean_chat_output(&stdout),
-                can_apply,
+                    if !response.changes.is_empty() {
+                        text.push_str("\n\nCambios:");
+
+                        for change in &response.changes {
+                            text.push_str(&format!("\n- {change}"));
+                        }
+                    }
+
+                    let status_text = match response.status.as_str() {
+                        "proposal" => "Pendiente de aplicar",
+                        "integrated" => "Ya está integrado",
+                        other => other,
+                    };
+
+                    text.push_str(&format!("\n\nEstado: {status_text}"));
+
+                    ChatResponse {
+                        text,
+                        can_apply: response.can_apply,
+                    }
+                }
+
+                Err(error) => ChatResponse {
+                    text: format!(
+                        "La respuesta de Nixia no pudo interpretarse: \
+                         {error}\n\n{}",
+                        stdout.trim()
+                    ),
+                    can_apply: false,
+                },
             }
         }
 
@@ -384,46 +422,8 @@ fn run_nixia_apply(message: &str) -> String {
     }
 }
 
-fn clean_chat_output(output: &str) -> String {
-    if output.contains("Propuesta de cambio") {
-        return clean_proposal_output(output);
-    }
-
-    if let Some(position) = output.rfind("Nixia:\n") {
-        return output[position + "Nixia:\n".len()..].trim().to_string();
-    }
-
-    output.trim().to_string()
-}
-
-fn clean_proposal_output(output: &str) -> String {
-    let mut result = String::new();
-
-    for line in output.lines() {
-        let trimmed = line.trim();
-
-        if trimmed == "Propuesta de cambio"
-            || trimmed == "Nixia todavía no ha modificado el archivo."
-        {
-            continue;
-        }
-
-        if trimmed.starts_with("Archivo:") || trimmed.starts_with("- ") || trimmed.starts_with("+ ")
-        {
-            result.push_str(trimmed);
-            result.push('\n');
-        }
-    }
-
-    format!(
-        "Encontré este cambio:\n\n{}\nTodavía no se ha aplicado.",
-        result.trim()
-    )
-}
-
 fn clean_error_output(output: &std::process::Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr);
-
     let stdout = String::from_utf8_lossy(&output.stdout);
 
     let text = if !stderr.trim().is_empty() {

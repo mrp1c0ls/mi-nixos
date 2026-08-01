@@ -1,10 +1,14 @@
+mod api;
+mod models;
+mod ui2;
+use api::{run_nixia_apply, run_nixia_chat};
 use gtk4::{
     glib::{self, ControlFlow},
     prelude::*,
     Application, ApplicationWindow, Box as GtkBox, Button, Entry, Label, Orientation,
     ScrolledWindow, TextBuffer, TextView,
 };
-use serde::Deserialize;
+use models::{ApiResponse, ChatResponse};
 use std::{
     cell::RefCell,
     io::Write,
@@ -17,28 +21,10 @@ use std::{
 
 const APP_ID: &str = "mx.minixos.nixia";
 
-#[derive(Debug, Deserialize)]
-struct ApiResponse {
-    #[serde(rename = "kind")]
-    _kind: String,
-
-    title: String,
-    description: String,
-    changes: Vec<String>,
-    can_apply: bool,
-    status: String,
-}
-
-#[derive(Debug)]
-struct ChatResponse {
-    text: String,
-    can_apply: bool,
-}
-
 fn main() {
     let app = Application::builder().application_id(APP_ID).build();
 
-    app.connect_activate(build_ui);
+    app.connect_activate(ui2::build);
     app.run();
 }
 
@@ -331,7 +317,7 @@ fn run_apply_async(
     });
 }
 
-fn run_nixia_chat(message: &str) -> ChatResponse {
+/*fn run_nixia_chat(message: &str) -> ChatResponse {
     let output = Command::new("nixia").arg("api").arg(message).output();
 
     match output {
@@ -437,7 +423,7 @@ fn clean_error_output(output: &std::process::Output) -> String {
     } else {
         text.to_string()
     }
-}
+}*/
 
 fn append_text(buffer: &TextBuffer, text: &str) {
     let mut end = buffer.end_iter();

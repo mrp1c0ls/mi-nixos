@@ -1,0 +1,10 @@
+name = "htop"
+description = "Instala el monitor interactivo de procesos htop."
+
+keywords = [
+  "htop",
+  "monitor de procesos",
+  "administrador de procesos"
+]
+
+module = "modules/htop.nix"

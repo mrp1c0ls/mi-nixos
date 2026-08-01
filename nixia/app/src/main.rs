@@ -1,3 +1,4 @@
+mod action;
 mod apply;
 mod backend;
 mod chat;
@@ -266,7 +267,10 @@ fn print_project_summary(project_root: &Path) {
 
 fn print_usage() {
     println!("Uso:");
+
     println!("  nixia status");
+
+    println!("  nixia actions");
     println!("  nixia list [directorio]");
     println!("  nixia read <archivo>");
     println!("  nixia search <texto>");
@@ -372,7 +376,40 @@ fn print_proposal(environment: &NixiaEnvironment, request: &str) -> Result<(), S
     Ok(())
 }
 
+fn print_action_plan(environment: &NixiaEnvironment, request: &str) -> Result<bool, String> {
+    let Some(loaded_action) = action::find_action(&environment.project_root, request)? else {
+        return Ok(false);
+    };
+
+    println!("Acción detectada");
+    println!();
+    println!("Nombre: {}", loaded_action.definition.name);
+    println!("Descripción: {}", loaded_action.definition.description);
+    println!();
+    println!("Cambios previstos:");
+    println!("- Integrar el módulo `{}`", loaded_action.definition.module);
+    println!();
+
+    let module_path = environment
+        .project_root
+        .join(&loaded_action.definition.module);
+
+    if module_path.is_file() {
+        println!("Estado: el módulo ya existe en el proyecto.");
+    } else {
+        println!("Estado: el módulo todavía no existe.");
+    }
+
+    println!("Nixia todavía no ha modificado ningún archivo.");
+
+    Ok(true)
+}
+
 fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    if print_action_plan(environment, request)? {
+        return Ok(());
+    }
+
     match intent::classify_request(request) {
         RequestIntent::Profile(_) => print_profile_plan(environment, request),
 
@@ -419,6 +456,35 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         .map_err(|error| error.to_string())?;
 
     match arguments[0].as_str() {
+        "actions" => {
+            let actions = action::load_actions(&environment.project_root)?;
+
+            println!("Acciones disponibles");
+
+            println!();
+
+            if actions.is_empty() {
+                println!("No hay acciones definidas.");
+
+                return Ok(true);
+            }
+
+            for loaded_action in actions {
+                println!(
+                    "• {} — {}",
+                    loaded_action.definition.name, loaded_action.definition.description
+                );
+
+                println!("  Módulo: {}", loaded_action.definition.module);
+
+                println!("  Definición: {}", loaded_action.source.display());
+
+                println!();
+            }
+
+            Ok(true)
+        }
+
         "list" => {
             let directory = arguments.get(1).map(String::as_str).unwrap_or(".");
 

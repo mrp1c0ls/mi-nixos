@@ -1,15 +1,25 @@
-*.nixia-backup
-# Rust
-target/
+# =========================
+# Configuración local
+# =========================
 
-# Cargo
+settings/local.nix
+
+# =========================
+# Rust
+# =========================
+
+target/
 **/target/
 
-# Respaldos
+# =========================
+# Respaldos de Nixia
+# =========================
+
 *.nixia-backup
 
-# Archivos temporales
-*.tmp
+# =========================
+# Temporales
+# =========================
 
-# Logs
+*.tmp
 *.log

@@ -1,27 +1,30 @@
+let
+  local =
+    if builtins.pathExists ./local.nix
+    then import ./local.nix
+    else import ./local.example.nix;
+in
 {
   # Identidad del equipo
-  username = "jorge";
-  fullName = "Jorge";
-  hostname = "NIXDELL";
+  username = local.username;
+  fullName = local.fullName;
+  hostname = local.hostname;
 
   # Ubicación de la configuración
-flakePath = "/home/jorge/Proyectos/mi-nixos";
+  flakePath = local.flakePath;
+
   # Localización
-  timezone = "America/Matamoros";
-  locale = "es_MX.UTF-8";
-  consoleKeyMap = "la-latin1";
-  keyboardLayout = "latam";
+  timezone = local.timezone;
+  locale = local.locale;
+  consoleKeyMap = local.consoleKeyMap;
+  keyboardLayout = local.keyboardLayout;
 
-  # Escritorio predeterminado
- /* desktop = {
-    compositor = "mango";
-    terminal = "ghostty";
-    launcher = "walker";
-    fileManager = "yazi";
-    browser = "brave";
-  };*/
+  # Escritorio
+  desktop = import ./desktop.nix;
 
-   desktop = import ./desktop.nix;
+  # Apariencia
   appearance = import ./appearance.nix;
-  hardware = import ./hardware.nix;  
+
+  # Hardware
+  hardware = import ./hardware.nix;
 }

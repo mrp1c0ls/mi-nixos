@@ -1,8 +1,10 @@
+use crate::api::{run_nixia_apply, run_nixia_chat};
 use gtk4::prelude::*;
 use gtk4::{
     Align, Application, ApplicationWindow, Box as GtkBox, Button, Entry, Label, Orientation,
     Separator,
 };
+use std::{cell::RefCell, rc::Rc};
 
 pub fn build(app: &Application) {
     let window = ApplicationWindow::builder()
@@ -51,6 +53,7 @@ pub fn build(app: &Application) {
     root.append(&entry);
 
     let analyze = Button::with_label("Analizar");
+    let pending_request: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     analyze.set_halign(Align::End);
 
     root.append(&analyze);
@@ -70,6 +73,8 @@ pub fn build(app: &Application) {
     root.append(&result_title);
 
     let result = Label::new(Some("Aquí aparecerán las propuestas de Nixia."));
+
+    result.set_selectable(true);
 
     result.set_wrap(true);
 
@@ -97,6 +102,41 @@ pub fn build(app: &Application) {
     root.append(&footer);
 
     window.set_child(Some(&root));
+
+    let entry_clone = entry.clone();
+    let result_clone = result.clone();
+    let pending_clone = pending_request.clone();
+
+    analyze.connect_clicked(move |_| {
+        let request = entry_clone.text().trim().to_string();
+
+        if request.is_empty() {
+            return;
+        }
+
+        let response = run_nixia_chat(&request);
+
+        result_clone.set_text(&response.text);
+
+        if response.can_apply {
+            *pending_clone.borrow_mut() = Some(request);
+        }
+    });
+
+    let pending_clone = pending_request.clone();
+    let result_clone = result.clone();
+
+    apply.connect_clicked(move |_| {
+        let Some(request) = pending_clone.borrow().clone() else {
+            return;
+        };
+
+        let response = run_nixia_apply(&request);
+
+        result_clone.set_text(&response);
+
+        *pending_clone.borrow_mut() = None;
+    });
 
     window.present();
 }

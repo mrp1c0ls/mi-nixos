@@ -24,10 +24,22 @@ pub enum PlannedValue {
     Boolean(bool),
 }
 
+impl PlannedValue {
+    pub fn display_value(&self) -> String {
+        match self {
+            Self::Float(value) => format!("{value:.2}"),
+            Self::Integer(value) => value.to_string(),
+            Self::Boolean(true) => "activado".to_string(),
+            Self::Boolean(false) => "desactivado".to_string(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlannedChange {
     pub key: &'static str,
     pub value: PlannedValue,
+    pub reason: &'static str,
 }
 
 #[derive(Debug, Clone)]

@@ -3,9 +3,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::schema::engine::{SchemaEngine, SchemaEntry};
+use crate::{
+    planner::profile::{PlannedChange, PlannedValue},
+    schema::engine::{SchemaEngine, SchemaEntry},
+};
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Proposal {
     pub file: PathBuf,
     pub old_line: String,
@@ -30,6 +33,57 @@ pub fn propose_change(project_root: &Path, request: &str) -> Result<Proposal, St
 
         other => Err(format!("El tipo `{other}` todavía no está soportado.")),
     }
+}
+
+pub fn propose_planned_change(
+    project_root: &Path,
+    change: &PlannedChange,
+) -> Result<Option<Proposal>, String> {
+    let engine = SchemaEngine::load(project_root)?;
+
+    let entry = engine.find(change.key).ok_or_else(|| {
+        format!(
+            "El Planner solicitó `{}`, pero no existe en nixia/schema.",
+            change.key
+        )
+    })?;
+
+    let (file, content, original_line) = read_setting(project_root, entry)?;
+
+    let indentation = extract_indentation(&original_line);
+
+    let new_line = match (&change.value, entry.value_type.as_str()) {
+        (PlannedValue::Float(value), "float") => {
+            validate_float(entry, *value)?;
+
+            format!("{indentation}{} = {:.2};", entry.key, value)
+        }
+
+        (PlannedValue::Integer(value), "integer") => {
+            validate_integer(entry, *value)?;
+
+            format!("{indentation}{} = {};", entry.key, value)
+        }
+
+        (PlannedValue::Boolean(value), "boolean") => {
+            format!("{indentation}{} = {};", entry.key, value)
+        }
+
+        _ => {
+            return Err(format!(
+                "El valor planeado para `{}` no coincide con el tipo `{}`.",
+                entry.key, entry.value_type
+            ));
+        }
+    };
+
+    if original_line == new_line {
+        return Ok(None);
+    }
+
+    let proposal = ensure_change(file, content, original_line, new_line)?;
+
+    Ok(Some(proposal))
 }
 
 fn create_float_proposal(
@@ -135,6 +189,7 @@ fn create_integer_proposal(
     let requested_value = extract_requested_integer(request);
 
     let step = entry.step.unwrap_or(1.0).round() as i64;
+
     let normalized = request.to_lowercase();
 
     let mut new_value = if let Some(value) = requested_value {
@@ -173,7 +228,7 @@ fn create_string_proposal(
     let new_value = extract_requested_string(request).ok_or_else(|| {
         format!(
             "Debes indicar el nuevo valor para `{}`. \
-                 Ejemplo: cambia el teclado a us.",
+                     Ejemplo: cambia el teclado a us.",
             entry.key
         )
     })?;
@@ -202,6 +257,52 @@ fn read_setting(
         .to_string();
 
     Ok((file, content, original_line))
+}
+
+fn validate_float(entry: &SchemaEntry, value: f64) -> Result<(), String> {
+    if let Some(minimum) = entry.minimum {
+        if value < minimum {
+            return Err(format!(
+                "`{}` no puede ser menor que {}.",
+                entry.key, minimum
+            ));
+        }
+    }
+
+    if let Some(maximum) = entry.maximum {
+        if value > maximum {
+            return Err(format!(
+                "`{}` no puede ser mayor que {}.",
+                entry.key, maximum
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn validate_integer(entry: &SchemaEntry, value: i64) -> Result<(), String> {
+    if let Some(minimum) = entry.minimum {
+        if value < minimum.round() as i64 {
+            return Err(format!(
+                "`{}` no puede ser menor que {}.",
+                entry.key,
+                minimum.round() as i64
+            ));
+        }
+    }
+
+    if let Some(maximum) = entry.maximum {
+        if value > maximum.round() as i64 {
+            return Err(format!(
+                "`{}` no puede ser mayor que {}.",
+                entry.key,
+                maximum.round() as i64
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 fn ensure_change(

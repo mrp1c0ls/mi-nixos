@@ -1,5 +1,6 @@
 mod apply;
 mod backend;
+mod chat;
 mod context;
 mod intent;
 mod planner;
@@ -345,20 +346,10 @@ fn ask_model(environment: &NixiaEnvironment, question: &str) -> Result<(), Strin
     Ok(())
 }
 
-fn print_plan(request: &str) -> Result<(), String> {
-    let profile = planner::planner::plan(request)
-        .ok_or_else(|| "Nixia no reconoció un perfil para esa petición.".to_string())?;
+fn print_profile_plan(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    let profile_proposal = chat::build_profile_proposal(&environment.project_root, request)?;
 
-    println!("Plan detectado");
-    println!();
-    println!("Perfil: {}", profile.kind.name());
-    println!("Descripción: {}", profile.description);
-    println!();
-    println!("Cambios:");
-
-    for change in profile.changes {
-        println!("- {} = {:?}", change.key, change.value);
-    }
+    chat::print_profile_proposal(&profile_proposal);
 
     Ok(())
 }
@@ -383,7 +374,7 @@ fn print_proposal(environment: &NixiaEnvironment, request: &str) -> Result<(), S
 
 fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
     match intent::classify_request(request) {
-        RequestIntent::Profile(_) => print_plan(request),
+        RequestIntent::Profile(_) => print_profile_plan(environment, request),
 
         RequestIntent::Question => {
             if print_known_answer(environment, request)? {
@@ -394,6 +385,26 @@ fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String>
         }
 
         RequestIntent::Change => print_proposal(environment, request),
+    }
+}
+
+fn apply_request(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    match intent::classify_request(request) {
+        RequestIntent::Profile(_) => {
+            chat::apply_profile(&environment.project_root, request)?;
+
+            Ok(())
+        }
+
+        RequestIntent::Question => Err("Una pregunta no puede aplicarse como cambio.".to_string()),
+
+        RequestIntent::Change => {
+            let proposal = propose::propose_change(&environment.project_root, request)?;
+
+            apply::apply_proposal(&environment.project_root, &proposal)?;
+
+            Ok(())
+        }
     }
 }
 
@@ -492,6 +503,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
                 context::build_project_context(&environment.project_root, &question)?;
 
             println!("Contexto local seleccionado:");
+
             println!();
             println!("{project_context}");
 
@@ -522,7 +534,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
                 "Debes indicar qué tipo de configuración deseas.",
             )?;
 
-            print_plan(&request)?;
+            print_profile_plan(environment, &request)?;
 
             Ok(true)
         }
@@ -538,9 +550,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         "apply" => {
             let request = require_text(&arguments, "Debes indicar el cambio que deseas.")?;
 
-            let proposal = propose::propose_change(&environment.project_root, &request)?;
-
-            apply::apply_proposal(&environment.project_root, &proposal)?;
+            apply_request(environment, &request)?;
 
             Ok(true)
         }

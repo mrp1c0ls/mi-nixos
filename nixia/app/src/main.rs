@@ -2,6 +2,7 @@ mod apply;
 mod backend;
 mod context;
 mod intent;
+mod planner;
 mod propose;
 mod schema;
 mod tools;
@@ -268,6 +269,7 @@ fn print_usage() {
     println!("  nixia search <texto>");
     println!("  nixia context <pregunta>");
     println!("  nixia ask <pregunta>");
+    println!("  nixia plan <petición>");
     println!("  nixia propose <petición>");
     println!("  nixia apply <petición>");
     println!("  nixia help");
@@ -438,6 +440,29 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
             println!();
             println!("{}", response.trim());
             println!();
+
+            Ok(true)
+        }
+
+        "plan" => {
+            let request = require_text(
+                &arguments,
+                "Debes indicar qué tipo de configuración deseas.",
+            )?;
+
+            let profile = planner::planner::plan(&request)
+                .ok_or_else(|| "Nixia no reconoció un perfil para esa petición.".to_string())?;
+
+            println!("Plan detectado");
+            println!();
+            println!("Perfil: {}", profile.kind.name());
+            println!("Descripción: {}", profile.description);
+            println!();
+            println!("Cambios:");
+
+            for change in profile.changes {
+                println!("- {} = {:?}", change.key, change.value);
+            }
 
             Ok(true)
         }

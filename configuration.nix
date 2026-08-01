@@ -11,7 +11,7 @@
     ./modules/bluetooth.nix
     ./profiles/hardware/nvidia-hybrid.nix
     ./modules/nixia/ollama.nix
-
+    ./modules/docker.nix
   ];
 
   ############################################################

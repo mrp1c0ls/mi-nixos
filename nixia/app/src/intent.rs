@@ -1,6 +1,48 @@
 use std::{fs, path::Path};
 
-use crate::schema::engine::SchemaEngine;
+use crate::{
+    planner::{planner::detect_profile, profile::ProfileKind},
+    schema::engine::SchemaEngine,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestIntent {
+    Question,
+    Change,
+    Profile(ProfileKind),
+}
+
+pub fn classify_request(request: &str) -> RequestIntent {
+    let normalized = request.trim().to_lowercase();
+
+    if let Some(profile) = detect_profile(&normalized) {
+        return RequestIntent::Profile(profile);
+    }
+
+    let question_starters = [
+        "qué ",
+        "que ",
+        "cómo ",
+        "como ",
+        "dónde ",
+        "donde ",
+        "cuál ",
+        "cual ",
+        "por qué ",
+        "porque ",
+        "para qué ",
+    ];
+
+    if normalized.ends_with('?')
+        || question_starters
+            .iter()
+            .any(|starter| normalized.starts_with(starter))
+    {
+        RequestIntent::Question
+    } else {
+        RequestIntent::Change
+    }
+}
 
 pub fn answer_known_setting(project_root: &Path, request: &str) -> Result<Option<String>, String> {
     let engine = SchemaEngine::load(project_root)?;

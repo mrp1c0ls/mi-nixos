@@ -16,6 +16,8 @@ use std::{
     time::Duration,
 };
 
+use intent::RequestIntent;
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_OLLAMA_HOST: &str = "127.0.0.1";
 const DEFAULT_OLLAMA_PORT: u16 = 11434;
@@ -269,6 +271,7 @@ fn print_usage() {
     println!("  nixia search <texto>");
     println!("  nixia context <pregunta>");
     println!("  nixia ask <pregunta>");
+    println!("  nixia chat <petición>");
     println!("  nixia plan <petición>");
     println!("  nixia propose <petición>");
     println!("  nixia apply <petición>");
@@ -309,6 +312,89 @@ fn require_text(arguments: &[String], message: &str) -> Result<String, String> {
     }
 
     Ok(text)
+}
+
+fn print_known_answer(environment: &NixiaEnvironment, question: &str) -> Result<bool, String> {
+    let Some(response) = intent::answer_known_setting(&environment.project_root, question)? else {
+        return Ok(false);
+    };
+
+    println!();
+    println!("Nixia:");
+    println!();
+    println!("{response}");
+    println!();
+
+    Ok(true)
+}
+
+fn ask_model(environment: &NixiaEnvironment, question: &str) -> Result<(), String> {
+    let prompt = build_prompt(environment, question)?;
+
+    println!();
+    println!("Consultando el modelo local...");
+    println!();
+
+    let response = backend::ollama::ask(&environment.ollama_endpoint(), DEFAULT_MODEL, &prompt)?;
+
+    println!("Nixia:");
+    println!();
+    println!("{}", response.trim());
+    println!();
+
+    Ok(())
+}
+
+fn print_plan(request: &str) -> Result<(), String> {
+    let profile = planner::planner::plan(request)
+        .ok_or_else(|| "Nixia no reconoció un perfil para esa petición.".to_string())?;
+
+    println!("Plan detectado");
+    println!();
+    println!("Perfil: {}", profile.kind.name());
+    println!("Descripción: {}", profile.description);
+    println!();
+    println!("Cambios:");
+
+    for change in profile.changes {
+        println!("- {} = {:?}", change.key, change.value);
+    }
+
+    Ok(())
+}
+
+fn print_proposal(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    let proposal = propose::propose_change(&environment.project_root, request)?;
+
+    println!("Propuesta de cambio");
+    println!();
+
+    println!("Archivo: {}", proposal.file.display());
+
+    println!();
+    println!("- {}", proposal.old_line);
+    println!("+ {}", proposal.new_line);
+    println!();
+
+    println!("Nixia todavía no ha modificado el archivo.");
+
+    Ok(())
+}
+
+fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    match intent::classify_request(request) {
+        RequestIntent::Profile(_) => print_plan(request),
+
+        RequestIntent::Question => {
+            if print_known_answer(environment, request)? {
+                Ok(())
+            } else {
+                ask_model(environment, request)
+            }
+        }
+
+        RequestIntent::Change => print_proposal(environment, request),
+    }
 }
 
 fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
@@ -415,31 +501,17 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         "ask" => {
             let question = require_text(&arguments, "Debes indicar una pregunta.")?;
 
-            if let Some(response) =
-                intent::answer_known_setting(&environment.project_root, &question)?
-            {
-                println!();
-                println!("Nixia:");
-                println!();
-                println!("{response}");
-                println!();
-
-                return Ok(true);
+            if !print_known_answer(environment, &question)? {
+                ask_model(environment, &question)?;
             }
 
-            let prompt = build_prompt(environment, &question)?;
+            Ok(true)
+        }
 
-            println!();
-            println!("Consultando el modelo local...");
-            println!();
+        "chat" => {
+            let request = require_text(&arguments, "Debes indicar una pregunta o cambio.")?;
 
-            let response =
-                backend::ollama::ask(&environment.ollama_endpoint(), DEFAULT_MODEL, &prompt)?;
-
-            println!("Nixia:");
-            println!();
-            println!("{}", response.trim());
-            println!();
+            run_chat(environment, &request)?;
 
             Ok(true)
         }
@@ -450,19 +522,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
                 "Debes indicar qué tipo de configuración deseas.",
             )?;
 
-            let profile = planner::planner::plan(&request)
-                .ok_or_else(|| "Nixia no reconoció un perfil para esa petición.".to_string())?;
-
-            println!("Plan detectado");
-            println!();
-            println!("Perfil: {}", profile.kind.name());
-            println!("Descripción: {}", profile.description);
-            println!();
-            println!("Cambios:");
-
-            for change in profile.changes {
-                println!("- {} = {:?}", change.key, change.value);
-            }
+            print_plan(&request)?;
 
             Ok(true)
         }
@@ -470,19 +530,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         "propose" => {
             let request = require_text(&arguments, "Debes indicar el cambio que deseas.")?;
 
-            let proposal = propose::propose_change(&environment.project_root, &request)?;
-
-            println!("Propuesta de cambio");
-            println!();
-
-            println!("Archivo: {}", proposal.file.display());
-
-            println!();
-            println!("- {}", proposal.old_line);
-            println!("+ {}", proposal.new_line);
-            println!();
-
-            println!("Nixia todavía no ha modificado el archivo.");
+            print_proposal(environment, &request)?;
 
             Ok(true)
         }

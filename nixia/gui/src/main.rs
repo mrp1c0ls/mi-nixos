@@ -328,7 +328,8 @@ fn run_nixia_chat(message: &str) -> ChatResponse {
         Ok(output) if output.status.success() => {
             let stdout = String::from_utf8_lossy(&output.stdout);
 
-            let can_apply = stdout.contains("Propuesta de cambio");
+            let can_apply =
+                stdout.contains("Propuesta de cambio") || stdout.contains("Propuesta de acción");
 
             ChatResponse {
                 text: clean_chat_output(&stdout),

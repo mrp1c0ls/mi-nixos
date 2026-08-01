@@ -390,17 +390,22 @@ fn print_action_plan(environment: &NixiaEnvironment, request: &str) -> Result<bo
     println!("- Integrar el módulo `{}`", loaded_action.definition.module);
     println!();
 
-    let module_path = environment
-        .project_root
-        .join(&loaded_action.definition.module);
+    match action::create_import_proposal(&environment.project_root, &loaded_action)? {
+        Some(proposal) => {
+            println!("Propuesta de acción");
+            println!();
+            println!("Archivo: {}", proposal.file.display());
+            println!("- {}", proposal.old_line);
+            println!("+ {}", proposal.new_line);
+            println!();
+            println!("Nixia todavía no ha modificado ningún archivo.");
+        }
 
-    if module_path.is_file() {
-        println!("Estado: el módulo ya existe en el proyecto.");
-    } else {
-        println!("Estado: el módulo todavía no existe.");
+        None => {
+            println!("Estado: la acción ya está integrada.");
+            println!("No hay cambios pendientes.");
+        }
     }
-
-    println!("Nixia todavía no ha modificado ningún archivo.");
 
     Ok(true)
 }
@@ -426,10 +431,24 @@ fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String>
 }
 
 fn apply_request(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    if let Some(loaded_action) = action::find_action(&environment.project_root, request)? {
+        let Some(proposal) =
+            action::create_import_proposal(&environment.project_root, &loaded_action)?
+        else {
+            println!(
+                "La acción `{}` ya está integrada.",
+                loaded_action.definition.name
+            );
+            return Ok(());
+        };
+
+        apply::apply_proposal(&environment.project_root, &proposal)?;
+        return Ok(());
+    }
+
     match intent::classify_request(request) {
         RequestIntent::Profile(_) => {
             chat::apply_profile(&environment.project_root, request)?;
-
             Ok(())
         }
 
@@ -437,9 +456,7 @@ fn apply_request(environment: &NixiaEnvironment, request: &str) -> Result<(), St
 
         RequestIntent::Change => {
             let proposal = propose::propose_change(&environment.project_root, request)?;
-
             apply::apply_proposal(&environment.project_root, &proposal)?;
-
             Ok(())
         }
     }

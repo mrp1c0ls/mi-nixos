@@ -1,23 +1,5 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
-
-use serde::Deserialize;
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct Action {
-    pub name: String,
-    pub description: String,
-    pub keywords: Vec<String>,
-    pub module: String,
-}
-
-#[derive(Debug)]
-pub struct LoadedAction {
-    pub source: PathBuf,
-    pub definition: Action,
-}
+use super::{Action, LoadedAction};
+use std::{fs, path::Path};
 
 pub fn load_actions(project_root: &Path) -> Result<Vec<LoadedAction>, String> {
     let actions_directory = project_root.join("nixia/actions");
@@ -60,19 +42,4 @@ pub fn load_actions(project_root: &Path) -> Result<Vec<LoadedAction>, String> {
     actions.sort_by(|left, right| left.definition.name.cmp(&right.definition.name));
 
     Ok(actions)
-}
-
-pub fn find_action(project_root: &Path, request: &str) -> Result<Option<LoadedAction>, String> {
-    let normalized = request.to_lowercase();
-
-    let action = load_actions(project_root)?.into_iter().find(|action| {
-        normalized.contains(&action.definition.name.to_lowercase())
-            || action
-                .definition
-                .keywords
-                .iter()
-                .any(|keyword| normalized.contains(&keyword.to_lowercase()))
-    });
-
-    Ok(action)
 }

@@ -1,1 +1,15 @@
 *.nixia-backup
+# Rust
+target/
+
+# Cargo
+**/target/
+
+# Respaldos
+*.nixia-backup
+
+# Archivos temporales
+*.tmp
+
+# Logs
+*.log

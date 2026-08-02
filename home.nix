@@ -204,8 +204,7 @@
 
   systemd.user.services.mango-wallpaper = {
     Unit = {
-      Description =
-        "Restaurar fondos por monitor de Mango Control Center";
+      Description = "Aplicar el fondo configurado por Nixia";
 
       After = [
         "graphical-session.target"
@@ -225,46 +224,27 @@
       ];
 
       ExecStart = pkgs.writeShellScript
-        "restore-mango-wallpapers"
+        "apply-nixia-wallpaper"
         ''
-          wallpaper_directory="$HOME/.config/mango-control-center/wallpapers"
+          wallpaper=${lib.escapeShellArg settings.wallpaper.path}
 
-          if [ ! -d "$wallpaper_directory" ]; then
-            exit 0
+          if [ ! -f "$wallpaper" ]; then
+            echo "El fondo configurado no existe: $wallpaper"
+            exit 1
           fi
 
           for attempt in $(${pkgs.coreutils}/bin/seq 1 50); do
-            if ${pkgs.awww}/bin/awww query \
-              >/dev/null 2>&1
-            then
+            if ${pkgs.awww}/bin/awww query >/dev/null 2>&1; then
               break
             fi
 
             ${pkgs.coreutils}/bin/sleep 0.1
           done
 
-          for state_file in "$wallpaper_directory"/*; do
-            if [ ! -f "$state_file" ]; then
-              continue
-            fi
-
-            output="$(${pkgs.coreutils}/bin/basename \
-              "$state_file")"
-
-            wallpaper="$(${pkgs.coreutils}/bin/cat \
-              "$state_file")"
-
-            if [ ! -f "$wallpaper" ]; then
-              echo "El fondo guardado no existe: $wallpaper"
-              continue
-            fi
-
-            ${pkgs.awww}/bin/awww img \
-              --outputs "$output" \
-              --transition-type fade \
-              --transition-duration 1 \
-              "$wallpaper" || true
-          done
+          ${pkgs.awww}/bin/awww img \
+            --transition-type fade \
+            --transition-duration 1 \
+            "$wallpaper"
         '';
     };
 
@@ -272,6 +252,26 @@
       WantedBy = [ "graphical-session.target" ];
     };
   };
+
+
+systemd.user.services.lxqt-policykit-agent = {
+  Unit = {
+    Description = "Agente gráfico de autenticación Polkit";
+    After = [ "graphical-session.target" ];
+    PartOf = [ "graphical-session.target" ];
+  };
+
+  Service = {
+    ExecStart = "${pkgs.lxqt.lxqt-policykit}/bin/lxqt-policykit-agent";
+    Restart = "on-failure";
+    RestartSec = 2;
+  };
+
+  Install = {
+    WantedBy = [ "graphical-session.target" ];
+  };
+};
+
 
   home.stateVersion = "26.05";
 }

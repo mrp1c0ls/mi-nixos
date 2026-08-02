@@ -288,55 +288,78 @@ fn remove_backup(backup: &Path) -> Result<(), String> {
 }
 
 fn read_hostname(project_root: &Path) -> Result<String, String> {
-    let settings_path = project_root.join("settings/default.nix");
+    let candidates = [
+        "settings/local.nix",
+        "settings/default.nix",
+        "settings/local.example.nix",
+    ];
 
-    let content = fs::read_to_string(&settings_path)
-        .map_err(|error| format!("No se pudo leer {}: {error}", settings_path.display()))?;
+    for relative_path in candidates {
+        let settings_path = project_root.join(relative_path);
 
-    for line in content.lines() {
-        let trimmed = line.trim();
-
-        if !trimmed.starts_with("hostname") {
+        if !settings_path.is_file() {
             continue;
         }
 
-        let value = trimmed
-            .split_once('=')
-            .map(|(_, value)| value)
-            .ok_or_else(|| "La línea hostname tiene un formato inválido.".to_string())?
-            .trim()
-            .trim_end_matches(';')
-            .trim_matches('"');
+        let content = fs::read_to_string(&settings_path)
+            .map_err(|error| format!("No se pudo leer {}: {error}", settings_path.display()))?;
 
-        if value.is_empty() {
-            return Err("El hostname está vacío.".to_string());
+        for line in content.lines() {
+            let trimmed = line.trim();
+
+            if !trimmed.starts_with("hostname") {
+                continue;
+            }
+
+            let raw_value = trimmed
+                .split_once('=')
+                .map(|(_, value)| value.trim().trim_end_matches(';'))
+                .ok_or_else(|| {
+                    format!(
+                        "La línea hostname tiene un formato inválido en {}.",
+                        settings_path.display()
+                    )
+                })?;
+
+            if !raw_value.starts_with('"') || !raw_value.ends_with('"') {
+                continue;
+            }
+
+            let hostname = raw_value.trim_matches('"').trim();
+
+            if hostname.is_empty() {
+                return Err(format!(
+                    "El hostname está vacío en {}.",
+                    settings_path.display()
+                ));
+            }
+
+            return Ok(hostname.to_string());
         }
-
-        return Ok(value.to_string());
     }
 
-    Err(format!(
-        "No se encontró hostname en {}",
-        settings_path.display()
-    ))
+    Err("No se encontró un hostname literal válido en \
+         settings/local.nix, settings/default.nix ni \
+         settings/local.example.nix."
+        .to_string())
 }
 
 fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Result<(), String> {
     let flake_reference = format!("{}#{hostname}", project_root.display());
 
-    let status = Command::new("sudo")
-        .arg("nixos-rebuild")
+    let status = Command::new("/run/wrappers/bin/pkexec")
+        .arg("/run/current-system/sw/bin/nixos-rebuild")
         .arg(action)
         .arg("--flake")
         .arg(&flake_reference)
-        .stdin(Stdio::inherit())
+        .stdin(Stdio::null())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
         .map_err(|error| {
             format!(
                 "No se pudo iniciar nixos-rebuild \
-                     {action}: {error}"
+                 {action} mediante Polkit: {error}"
             )
         })?;
 
@@ -348,7 +371,7 @@ fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Resul
             status
                 .code()
                 .map(|code| code.to_string())
-                .unwrap_or_else(|| { "desconocido".to_string() })
+                .unwrap_or_else(|| "desconocido".to_string())
         ))
     }
 }

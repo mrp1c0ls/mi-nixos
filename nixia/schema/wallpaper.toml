@@ -1,0 +1,14 @@
+[wallpaperPath]
+file = "settings/wallpaper.nix"
+key = "path"
+type = "string"
+description = "Imagen usada como fondo de escritorio en todos los monitores."
+
+aliases = [
+  "wallpaper",
+  "fondo de pantalla",
+  "fondo del escritorio",
+  "cambia el fondo",
+  "cambiar el wallpaper",
+  "imagen de fondo"
+]

@@ -1,5 +1,5 @@
 {
-  profile = "nvidia-hybrid";
-  laptop = true;
+  profile = "generic";
+  laptop = false;
   bluetooth = true;
 }

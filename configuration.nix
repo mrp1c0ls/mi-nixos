@@ -1,7 +1,7 @@
 { config, lib, pkgs, settings, ... }:
 
 {
-  imports = [
+ imports = [
     ./hardware-configuration.nix
     ./core/networking.nix
     ./core/locale.nix
@@ -9,11 +9,13 @@
     ./core/fonts.nix
     ./core/environment.nix
     ./modules/bluetooth.nix
-    ./profiles/hardware/nvidia-hybrid.nix
     ./modules/nixia/ollama.nix
-
+    ./modules/htop.nix
+    ./modules/docker.nix
   ];
-
+  ++ lib.optional
+    (settings.hardware.profile == "nvidia-hybrid")
+    ./profiles/hardware/nvidia-hybrid.nix;
   ############################################################
   ## xdg-desktop-portal-wlr 0.7.1
   ############################################################
@@ -121,6 +123,7 @@
     };
   };
 
+
   ############################################################
   ## Usuario
   ############################################################
@@ -177,7 +180,7 @@
     v4l-utils
     ffmpeg
     libcamera
-
+    lxqt.lxqt-policykit
 
     wmenu
     wl-clipboard
@@ -206,7 +209,10 @@
   programs.mango.enable = true;
 
   services.flatpak.enable = true;
-
+  
+  security.polkit.enable = true;
+  
+  security.polkit.enablePkexecWrapper = true;
   ############################################################
   ## Estado
   ############################################################

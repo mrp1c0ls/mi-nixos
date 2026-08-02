@@ -23,3 +23,17 @@ target/
 
 *.tmp
 *.log
+
+# Generado para cada equipo
+hardware-configuration.nix
+
+# Compilaciones de Rust
+**/target/
+
+# Configuración local de cada usuario
+settings/local.nix
+
+# Archivos de respaldo y pruebas locales
+configuration.txt
+modules/bak.txt
+packages/mango-control-center-backup/

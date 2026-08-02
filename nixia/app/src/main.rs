@@ -1,3 +1,5 @@
+mod action;
+mod api;
 mod apply;
 mod backend;
 mod chat;
@@ -266,7 +268,10 @@ fn print_project_summary(project_root: &Path) {
 
 fn print_usage() {
     println!("Uso:");
+
     println!("  nixia status");
+    println!("  nixia api <petición>");
+    println!("  nixia actions");
     println!("  nixia list [directorio]");
     println!("  nixia read <archivo>");
     println!("  nixia search <texto>");
@@ -372,7 +377,100 @@ fn print_proposal(environment: &NixiaEnvironment, request: &str) -> Result<(), S
     Ok(())
 }
 
+fn print_action_plan(environment: &NixiaEnvironment, request: &str) -> Result<bool, String> {
+    let Some(loaded_action) = action::find_action(&environment.project_root, request)? else {
+        return Ok(false);
+    };
+
+    println!("Acción detectada");
+    println!();
+    println!("Nombre: {}", loaded_action.definition.name);
+    println!("Descripción: {}", loaded_action.definition.description);
+    println!();
+    println!("Cambios previstos:");
+    println!("- Integrar el módulo `{}`", loaded_action.definition.module);
+    println!();
+
+    match action::create_import_proposal(&environment.project_root, &loaded_action)? {
+        Some(proposal) => {
+            println!("Propuesta de acción");
+            println!();
+            println!("Archivo: {}", proposal.file.display());
+            println!("- {}", proposal.old_line);
+            println!("+ {}", proposal.new_line);
+            println!();
+            println!("Nixia todavía no ha modificado ningún archivo.");
+        }
+
+        None => {
+            println!("Estado: la acción ya está integrada.");
+            println!("No hay cambios pendientes.");
+        }
+    }
+
+    Ok(true)
+}
+
+fn print_api(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    let response = if let Some(loaded_action) =
+        action::find_action(&environment.project_root, request)?
+    {
+        let proposal = action::create_import_proposal(&environment.project_root, &loaded_action)?;
+
+        let can_apply = proposal.is_some();
+
+        let mut changes = vec![loaded_action.definition.module.clone()];
+
+        if let Some(proposal) = &proposal {
+            changes.insert(0, proposal.file.display().to_string());
+        }
+
+        api::ApiResponse {
+            kind: "action".to_string(),
+            title: loaded_action.definition.name,
+            description: loaded_action.definition.description,
+            changes,
+            can_apply,
+            status: if can_apply {
+                "proposal".to_string()
+            } else {
+                "integrated".to_string()
+            },
+        }
+    } else {
+        match intent::classify_request(request) {
+            RequestIntent::Profile(_) => {
+                let profile_proposal =
+                    chat::build_profile_proposal(&environment.project_root, request)?;
+
+                api::ApiResponse::from_profile(&profile_proposal)
+            }
+
+            RequestIntent::Change => {
+                let proposal = propose::propose_change(&environment.project_root, request)?;
+
+                api::ApiResponse::from_change(request, &proposal)
+            }
+
+            RequestIntent::Question => {
+                return Err("La API gráfica todavía no procesa preguntas.".to_string());
+            }
+        }
+    };
+
+    let json = serde_json::to_string_pretty(&response)
+        .map_err(|error| format!("No se pudo generar la respuesta JSON: {error}"))?;
+
+    println!("{json}");
+
+    Ok(())
+}
+
 fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    if print_action_plan(environment, request)? {
+        return Ok(());
+    }
+
     match intent::classify_request(request) {
         RequestIntent::Profile(_) => print_profile_plan(environment, request),
 
@@ -389,10 +487,24 @@ fn run_chat(environment: &NixiaEnvironment, request: &str) -> Result<(), String>
 }
 
 fn apply_request(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    if let Some(loaded_action) = action::find_action(&environment.project_root, request)? {
+        let Some(proposal) =
+            action::create_import_proposal(&environment.project_root, &loaded_action)?
+        else {
+            println!(
+                "La acción `{}` ya está integrada.",
+                loaded_action.definition.name
+            );
+            return Ok(());
+        };
+
+        apply::apply_proposal(&environment.project_root, &proposal)?;
+        return Ok(());
+    }
+
     match intent::classify_request(request) {
         RequestIntent::Profile(_) => {
             chat::apply_profile(&environment.project_root, request)?;
-
             Ok(())
         }
 
@@ -400,9 +512,7 @@ fn apply_request(environment: &NixiaEnvironment, request: &str) -> Result<(), St
 
         RequestIntent::Change => {
             let proposal = propose::propose_change(&environment.project_root, request)?;
-
             apply::apply_proposal(&environment.project_root, &proposal)?;
-
             Ok(())
         }
     }
@@ -419,6 +529,42 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         .map_err(|error| error.to_string())?;
 
     match arguments[0].as_str() {
+        "api" => {
+            let request = require_text(&arguments, "Debes indicar una solicitud.")?;
+
+            print_api(environment, &request)?;
+            Ok(true)
+        }
+
+        "actions" => {
+            let actions = action::load_actions(&environment.project_root)?;
+
+            println!("Acciones disponibles");
+
+            println!();
+
+            if actions.is_empty() {
+                println!("No hay acciones definidas.");
+
+                return Ok(true);
+            }
+
+            for loaded_action in actions {
+                println!(
+                    "• {} — {}",
+                    loaded_action.definition.name, loaded_action.definition.description
+                );
+
+                println!("  Módulo: {}", loaded_action.definition.module);
+
+                println!("  Definición: {}", loaded_action.source.display());
+
+                println!();
+            }
+
+            Ok(true)
+        }
+
         "list" => {
             let directory = arguments.get(1).map(String::as_str).unwrap_or(".");
 

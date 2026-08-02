@@ -1,59 +1,24 @@
-use crate::models::{ApiResponse, ChatResponse};
+use crate::models::ApiResponse;
 use std::{
     io::Write,
     process::{Command, Stdio},
 };
 
-pub fn run_nixia_chat(message: &str) -> ChatResponse {
-    let output = Command::new("nixia").arg("api").arg(message).output();
+pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
+    let output = Command::new("nixia")
+        .arg("api")
+        .arg(message)
+        .output()
+        .map_err(|error| format!("No pude ejecutar Nixia: {error}"))?;
 
-    match output {
-        Ok(output) if output.status.success() => {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-
-            match serde_json::from_str::<ApiResponse>(&stdout) {
-                Ok(response) => {
-                    let mut text = format!("{}\n\n{}", response.title, response.description);
-
-                    if !response.changes.is_empty() {
-                        text.push_str("\n\nCambios:");
-
-                        for change in &response.changes {
-                            text.push_str(&format!("\n- {change}"));
-                        }
-                    }
-
-                    let status = match response.status.as_str() {
-                        "proposal" => "Pendiente de aplicar",
-                        "integrated" => "Ya está integrado",
-                        other => other,
-                    };
-
-                    text.push_str(&format!("\n\nEstado: {status}"));
-
-                    ChatResponse {
-                        text,
-                        can_apply: response.can_apply,
-                    }
-                }
-
-                Err(error) => ChatResponse {
-                    text: format!("No pude interpretar la respuesta JSON:\n{error}"),
-                    can_apply: false,
-                },
-            }
-        }
-
-        Ok(output) => ChatResponse {
-            text: clean_error_output(&output),
-            can_apply: false,
-        },
-
-        Err(error) => ChatResponse {
-            text: format!("No pude ejecutar Nixia: {error}"),
-            can_apply: false,
-        },
+    if !output.status.success() {
+        return Err(clean_error_output(&output));
     }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    serde_json::from_str::<ApiResponse>(&stdout)
+        .map_err(|error| format!("No pude interpretar la respuesta JSON:\n{error}"))
 }
 
 pub fn run_nixia_apply(message: &str) -> String {

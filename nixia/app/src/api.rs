@@ -1,59 +1,135 @@
-use serde::Serialize;
+use crate::models::ApiResponse;
+use std::{
+    env,
+    io::Write,
+    path::PathBuf,
+    process::{Command, Stdio},
+};
 
-use crate::{chat::ProfileProposal, propose::Proposal};
+fn nixia_binary() -> PathBuf {
+    if let Ok(path) = env::var("NIXIA_BIN") {
+        return PathBuf::from(path);
+    }
 
-#[derive(Debug, Serialize)]
-pub struct ApiResponse {
-    pub kind: String,
-    pub title: String,
-    pub description: String,
-    pub changes: Vec<String>,
-    pub can_apply: bool,
-    pub status: String,
-}
+    if let Ok(home) = env::var("HOME") {
+        let local_binary = PathBuf::from(home).join(".local/bin/nixia");
 
-impl ApiResponse {
-    pub fn from_change(request: &str, proposal: &Proposal) -> Self {
-        Self {
-            kind: "change".to_string(),
-            title: "Cambio de apariencia".to_string(),
-            description: request.to_string(),
-            changes: vec![
-                format!("Archivo: {}", proposal.file.display()),
-                format!("- {}", proposal.old_line),
-                format!("+ {}", proposal.new_line),
-            ],
-            can_apply: true,
-            status: "proposal".to_string(),
+        if local_binary.is_file() {
+            return local_binary;
         }
     }
 
-    pub fn from_profile(profile_proposal: &ProfileProposal) -> Self {
-        let changes = profile_proposal
-            .proposals
-            .iter()
-            .flat_map(|proposal| {
-                [
-                    format!("Archivo: {}", proposal.file.display()),
-                    format!("- {}", proposal.old_line),
-                    format!("+ {}", proposal.new_line),
-                ]
-            })
-            .collect::<Vec<_>>();
+    PathBuf::from("nixia")
+}
 
-        let can_apply = !profile_proposal.proposals.is_empty();
+fn project_root() -> Result<PathBuf, String> {
+    if let Ok(path) = env::var("NIXIA_PROJECT_ROOT") {
+        let root = PathBuf::from(path);
 
-        Self {
-            kind: "profile".to_string(),
-            title: profile_proposal.profile.kind.name().to_string(),
-            description: profile_proposal.profile.description.to_string(),
-            changes,
-            can_apply,
-            status: if can_apply {
-                "proposal".to_string()
-            } else {
-                "integrated".to_string()
-            },
+        if root.is_dir() {
+            return Ok(root);
         }
+    }
+
+    let current_directory = env::current_dir()
+        .map_err(|error| format!("No pude detectar el directorio actual: {error}"))?;
+
+    if current_directory.join("flake.nix").is_file() {
+        return Ok(current_directory);
+    }
+
+    Err(
+        "No pude localizar el proyecto de Mi NixOS. \
+         Ejecuta setup.sh o define NIXIA_PROJECT_ROOT."
+            .to_string(),
+    )
+}
+
+pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
+    let binary = nixia_binary();
+    let root = project_root()?;
+
+    let output = Command::new(&binary)
+        .arg("api")
+        .arg(message)
+        .current_dir(&root)
+        .env("NIXIA_PROJECT_ROOT", &root)
+        .output()
+        .map_err(|error| {
+            format!(
+                "No pude ejecutar {}: {error}",
+                binary.display()
+            )
+        })?;
+
+    if !output.status.success() {
+        return Err(clean_error_output(&output));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    serde_json::from_str::<ApiResponse>(&stdout)
+        .map_err(|error| format!("No pude interpretar la respuesta JSON:\n{error}"))
+}
+
+pub fn run_nixia_apply(message: &str) -> String {
+    let root = match project_root() {
+        Ok(root) => root,
+        Err(error) => return error,
+    };
+
+    let binary = nixia_binary();
+
+    let mut child = match Command::new(&binary)
+        .arg("apply")
+        .arg(message)
+        .current_dir(&root)
+        .env("NIXIA_PROJECT_ROOT", &root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
+        Ok(child) => child,
+
+        Err(error) => {
+            return format!(
+                "No pude ejecutar {}: {error}",
+                binary.display()
+            );
+        }
+    };
+
+    if let Some(mut stdin) = child.stdin.take() {
+        if let Err(error) = stdin.write_all(b"s\n") {
+            return format!("No pude confirmar el cambio: {error}");
+        }
+    }
+
+    match child.wait_with_output() {
+        Ok(output) if output.status.success() => {
+            "Cambio aplicado y validado correctamente.".to_string()
+        }
+
+        Ok(output) => clean_error_output(&output),
+
+        Err(error) => format!("No pude completar el cambio: {error}"),
+    }
+}
+
+fn clean_error_output(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    let text = if !stderr.trim().is_empty() {
+        stderr.trim()
+    } else {
+        stdout.trim()
+    };
+
+    if text.is_empty() {
+        "No pude procesar la solicitud.".to_string()
+    } else {
+        text.to_string()
     }
 }

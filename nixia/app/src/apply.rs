@@ -347,19 +347,19 @@ fn read_hostname(project_root: &Path) -> Result<String, String> {
 fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Result<(), String> {
     let flake_reference = format!("{}#{hostname}", project_root.display());
 
-    let status = Command::new("sudo")
-        .arg("nixos-rebuild")
+    let status = Command::new("/run/wrappers/bin/pkexec")
+        .arg("/run/current-system/sw/bin/nixos-rebuild")
         .arg(action)
         .arg("--flake")
         .arg(&flake_reference)
-        .stdin(Stdio::inherit())
+        .stdin(Stdio::null())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
         .map_err(|error| {
             format!(
                 "No se pudo iniciar nixos-rebuild \
-                     {action}: {error}"
+                 {action} mediante Polkit: {error}"
             )
         })?;
 
@@ -371,7 +371,7 @@ fn run_nixos_rebuild(project_root: &Path, hostname: &str, action: &str) -> Resul
             status
                 .code()
                 .map(|code| code.to_string())
-                .unwrap_or_else(|| { "desconocido".to_string() })
+                .unwrap_or_else(|| "desconocido".to_string())
         ))
     }
 }

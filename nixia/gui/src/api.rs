@@ -4,10 +4,15 @@ use std::{
     process::{Command, Stdio},
 };
 
+const NIXIA_BIN: &str = "/home/jorge/.local/bin/nixia";
+const PROJECT_ROOT: &str = "/home/jorge/Proyectos/mi-nixos";
+
 pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
-    let output = Command::new("nixia")
+    let output = Command::new(NIXIA_BIN)
         .arg("api")
         .arg(message)
+        .current_dir(PROJECT_ROOT)
+        .env("NIXIA_PROJECT_ROOT", PROJECT_ROOT)
         .output()
         .map_err(|error| format!("No pude ejecutar Nixia: {error}"))?;
 
@@ -22,9 +27,11 @@ pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
 }
 
 pub fn run_nixia_apply(message: &str) -> String {
-    let mut child = match Command::new("nixia")
+    let mut child = match Command::new(NIXIA_BIN)
         .arg("apply")
         .arg(message)
+        .current_dir(PROJECT_ROOT)
+        .env("NIXIA_PROJECT_ROOT", PROJECT_ROOT)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -38,7 +45,9 @@ pub fn run_nixia_apply(message: &str) -> String {
     };
 
     if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(b"s\n");
+        if let Err(error) = stdin.write_all(b"s\n") {
+            return format!("No pude confirmar el cambio: {error}");
+        }
     }
 
     match child.wait_with_output() {
@@ -48,9 +57,7 @@ pub fn run_nixia_apply(message: &str) -> String {
 
         Ok(output) => clean_error_output(&output),
 
-        Err(error) => {
-            format!("No pude completar el cambio: {error}")
-        }
+        Err(error) => format!("No pude completar el cambio: {error}"),
     }
 }
 

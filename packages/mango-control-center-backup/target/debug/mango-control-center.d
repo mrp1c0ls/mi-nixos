@@ -1,1 +1,0 @@
-/etc/nixos/packages/mango-control-center/target/debug/mango-control-center: /etc/nixos/packages/mango-control-center/src/commands.rs /etc/nixos/packages/mango-control-center/src/main.rs /etc/nixos/packages/mango-control-center/src/model.rs /etc/nixos/packages/mango-control-center/src/monitors.rs /etc/nixos/packages/mango-control-center/src/ui.rs

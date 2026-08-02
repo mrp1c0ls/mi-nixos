@@ -1,4 +1,3 @@
 {
-  # Fondo aplicado a todos los monitores.
-  path = "/home/jorge/Pictures/nix.jpeg";
+  path = "/home/usuario/Pictures/wallpaper.jpg";
 }

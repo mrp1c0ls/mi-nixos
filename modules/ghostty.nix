@@ -5,7 +5,6 @@
     enable = true;
 
     settings = {
-  #  background-image = "/home/jorge/Pictures/shel.jpg";
    # background-image-opacity = 0.11;
    # background-image-fit = "stretch";
       #theme = "Catppuccin Mocha";

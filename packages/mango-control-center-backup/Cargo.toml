@@ -1,9 +1,0 @@
-[package]
-name = "mango-control-center"
-version = "0.1.0"
-edition = "2024"
-description = "Centro de control gráfico para MangoWM"
-license = "MIT"
-
-[dependencies]
-gtk = { package = "gtk4", version = "0.11" }

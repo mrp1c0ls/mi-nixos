@@ -4,15 +4,11 @@ use std::{
     process::{Command, Stdio},
 };
 
-const NIXIA_BIN: &str = "/home/jorge/.local/bin/nixia";
-const PROJECT_ROOT: &str = "/home/jorge/Proyectos/mi-nixos";
 
 pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
-    let output = Command::new(NIXIA_BIN)
+    let output = Command::new("nixia")
         .arg("api")
         .arg(message)
-        .current_dir(PROJECT_ROOT)
-        .env("NIXIA_PROJECT_ROOT", PROJECT_ROOT)
         .output()
         .map_err(|error| format!("No pude ejecutar Nixia: {error}"))?;
 
@@ -27,11 +23,9 @@ pub fn run_nixia_chat(message: &str) -> Result<ApiResponse, String> {
 }
 
 pub fn run_nixia_apply(message: &str) -> String {
-    let mut child = match Command::new(NIXIA_BIN)
+    let mut child = match Command::new("nixia")
         .arg("apply")
         .arg(message)
-        .current_dir(PROJECT_ROOT)
-        .env("NIXIA_PROJECT_ROOT", PROJECT_ROOT)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

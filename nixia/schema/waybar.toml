@@ -1,0 +1,19 @@
+[waybarOpacity]
+file = "settings/waybar.nix"
+key = "opacity"
+type = "float"
+description = "Opacidad de los bloques de Waybar."
+
+aliases = [
+  "opacidad de waybar",
+  "transparencia de waybar",
+  "waybar transparente",
+  "barra transparente",
+  "barra superior transparente",
+  "waybar opacity"
+]
+
+minimum = 0.0
+maximum = 1.0
+default = 0.90
+step = 0.05

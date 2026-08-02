@@ -371,14 +371,16 @@ fn extract_requested_string(request: &str) -> Option<String> {
     let normalized = request.to_lowercase();
 
     for marker in [" a ", " en ", " como ", " valor "] {
-        if let Some((_, value)) = normalized.rsplit_once(marker) {
-            let value = value
+        if let Some(position) = normalized.rfind(marker) {
+            let value_start = position + marker.len();
+
+            let value = request[value_start..]
                 .trim()
                 .trim_matches('"')
                 .trim_matches('\'')
                 .trim_end_matches('.');
 
-            if !value.is_empty() && !value.contains(' ') {
+            if !value.is_empty() {
                 return Some(value.to_string());
             }
         }

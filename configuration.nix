@@ -122,6 +122,7 @@
     };
   };
 
+
   ############################################################
   ## Usuario
   ############################################################
@@ -178,7 +179,7 @@
     v4l-utils
     ffmpeg
     libcamera
-
+    lxqt.lxqt-policykit
 
     wmenu
     wl-clipboard
@@ -207,7 +208,10 @@
   programs.mango.enable = true;
 
   services.flatpak.enable = true;
-
+  
+  security.polkit.enable = true;
+  
+  security.polkit.enablePkexecWrapper = true;
   ############################################################
   ## Estado
   ############################################################

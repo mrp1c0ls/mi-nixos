@@ -25,6 +25,12 @@ in
   # Apariencia
   appearance = import ./appearance.nix;
 
+  # Waybar
+  waybar = import ./waybar.nix;
+
+  # Fondo de pantalla
+  wallpaper = import ./wallpaper.nix;
+
   # Hardware
   hardware = import ./hardware.nix;
 }

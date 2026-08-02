@@ -411,31 +411,51 @@ fn print_action_plan(environment: &NixiaEnvironment, request: &str) -> Result<bo
     Ok(true)
 }
 
-fn print_action_api(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
-    let loaded_action = action::find_action(&environment.project_root, request)?
-        .ok_or_else(|| "No se encontró una acción compatible.".to_string())?;
+fn print_api(environment: &NixiaEnvironment, request: &str) -> Result<(), String> {
+    let response = if let Some(loaded_action) =
+        action::find_action(&environment.project_root, request)?
+    {
+        let proposal = action::create_import_proposal(&environment.project_root, &loaded_action)?;
 
-    let proposal = action::create_import_proposal(&environment.project_root, &loaded_action)?;
+        let can_apply = proposal.is_some();
 
-    let can_apply = proposal.is_some();
+        let mut changes = vec![loaded_action.definition.module.clone()];
 
-    let mut changes = vec![loaded_action.definition.module.clone()];
+        if let Some(proposal) = &proposal {
+            changes.insert(0, proposal.file.display().to_string());
+        }
 
-    if let Some(proposal) = &proposal {
-        changes.insert(0, proposal.file.display().to_string());
-    }
+        api::ApiResponse {
+            kind: "action".to_string(),
+            title: loaded_action.definition.name,
+            description: loaded_action.definition.description,
+            changes,
+            can_apply,
+            status: if can_apply {
+                "proposal".to_string()
+            } else {
+                "integrated".to_string()
+            },
+        }
+    } else {
+        match intent::classify_request(request) {
+            RequestIntent::Profile(_) => {
+                let profile_proposal =
+                    chat::build_profile_proposal(&environment.project_root, request)?;
 
-    let response = api::ApiResponse {
-        kind: "action".to_string(),
-        title: loaded_action.definition.name,
-        description: loaded_action.definition.description,
-        changes,
-        can_apply,
-        status: if can_apply {
-            "proposal".to_string()
-        } else {
-            "integrated".to_string()
-        },
+                api::ApiResponse::from_profile(&profile_proposal)
+            }
+
+            RequestIntent::Change => {
+                let proposal = propose::propose_change(&environment.project_root, request)?;
+
+                api::ApiResponse::from_change(request, &proposal)
+            }
+
+            RequestIntent::Question => {
+                return Err("La API gráfica todavía no procesa preguntas.".to_string());
+            }
+        }
     };
 
     let json = serde_json::to_string_pretty(&response)
@@ -512,8 +532,7 @@ fn run_command(environment: &NixiaEnvironment) -> Result<bool, String> {
         "api" => {
             let request = require_text(&arguments, "Debes indicar una solicitud.")?;
 
-            print_action_api(environment, &request)?;
-
+            print_api(environment, &request)?;
             Ok(true)
         }
 
